@@ -1,0 +1,44 @@
+/* Results grid — theme-aware cell colours (CSS only, so the theme toggle needs no re-render) */
+
+/* diverging: home win = blue, away win = red, draw = neutral. 7 discrete classes. */
+.mx-d  { background: var(--div-mid); }
+.mx-w1 { background: color-mix(in srgb, var(--div-pos) 30%, var(--surface-1)); }
+.mx-w2 { background: color-mix(in srgb, var(--div-pos) 58%, var(--surface-1)); }
+.mx-w3 { background: var(--div-pos); }
+.mx-l1 { background: color-mix(in srgb, var(--div-neg) 30%, var(--surface-1)); }
+.mx-l2 { background: color-mix(in srgb, var(--div-neg) 58%, var(--surface-1)); }
+.mx-l3 { background: var(--div-neg); }
+.matrix td.cell.mx-d, .matrix td.cell.mx-w1, .matrix td.cell.mx-w2, .matrix td.cell.mx-l1, .matrix td.cell.mx-l2 { color: var(--text-1); }
+.matrix td.cell.mx-w3, .matrix td.cell.mx-l3 { color: #fff; }
+
+/* sequential (total goals): one hue; the low end recedes into the surface in both themes */
+:root[data-theme="light"] { --mx-g0: var(--seq-100); --mx-g1: var(--seq-250); --mx-g2: var(--seq-400); --mx-g3: var(--seq-550); --mx-g4: var(--seq-700); }
+:root[data-theme="dark"]  { --mx-g0: var(--seq-700); --mx-g1: var(--seq-550); --mx-g2: var(--seq-400); --mx-g3: var(--seq-250); --mx-g4: var(--seq-100); }
+.mx-g0 { background: var(--mx-g0); } .mx-g1 { background: var(--mx-g1); } .mx-g2 { background: var(--mx-g2); }
+.mx-g3 { background: var(--mx-g3); } .mx-g4 { background: var(--mx-g4); }
+:root[data-theme="light"] .matrix td.cell.mx-g0, :root[data-theme="light"] .matrix td.cell.mx-g1 { color: #0b0b0b; }
+:root[data-theme="light"] .matrix td.cell.mx-g2, :root[data-theme="light"] .matrix td.cell.mx-g3, :root[data-theme="light"] .matrix td.cell.mx-g4 { color: #fff; }
+:root[data-theme="dark"] .matrix td.cell.mx-g0, :root[data-theme="dark"] .matrix td.cell.mx-g1, :root[data-theme="dark"] .matrix td.cell.mx-g2 { color: #fff; }
+:root[data-theme="dark"] .matrix td.cell.mx-g3, :root[data-theme="dark"] .matrix td.cell.mx-g4 { color: #0b0b0b; }
+
+/* layout */
+.matrix { min-width: max-content; }
+.matrix th.corner { left: 0; z-index: 4; text-align: left; font-size: 11px; padding: 0 10px 6px 6px; vertical-align: bottom; white-space: nowrap; }
+.matrix thead th.col { min-width: 44px; vertical-align: bottom; }
+.matrix thead .th-team { flex-direction: column; gap: 3px; padding: 4px 0 6px; }
+.matrix tbody th { text-align: left; padding: 0 10px 0 6px; white-space: nowrap; }
+.matrix tbody .th-team { color: var(--text-2); font-size: 12.5px; font-weight: 500; }
+.matrix .th-team:hover { color: var(--text-1); }
+.matrix th.sum-h { text-align: center; padding: 0 10px 6px; vertical-align: bottom; }
+.matrix td.sum { width: auto; min-width: 70px; padding: 0 10px; white-space: nowrap; font-weight: 500; color: var(--text-2); background: transparent; border-radius: 0; text-align: center; }
+.matrix td.cell:focus-visible { outline: 2px solid var(--text-1); outline-offset: 1px; position: relative; z-index: 2; }
+.mx-dup { font-size: 9px; font-weight: 600; margin-left: 2px; opacity: .85; }
+
+/* highlight: everything outside the chosen team's row and column recedes */
+.mx-dim { opacity: .2; transition: opacity .15s; }
+.matrix td.cell.mx-dim:hover { transform: none; }
+
+.mx-legend-wrap { padding: 4px 18px 0; }
+.mx-legend { gap: 6px 14px; margin: 6px 0 0; align-items: center; }
+.mx-legend .mx-sw { width: 14px; height: 14px; border-radius: 4px; box-shadow: 0 0 0 1px var(--border) inset; }
+.mx-caption { padding-top: 12px; max-width: 110ch; line-height: 1.55; }

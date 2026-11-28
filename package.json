@@ -1,0 +1,12 @@
+{
+  "name": "scoreline",
+  "private": true,
+  "type": "module",
+  "description": "Premier League 2026-27 match & team dashboard (static SPA, remote data)",
+  "scripts": {
+    "start": "python3 -m http.server 8080",
+    "test": "node --test",
+    "smoke": "node tools/node-smoke.mjs",
+    "smoke:charts": "node tools/node-smoke.mjs --real-charts"
+  }
+}

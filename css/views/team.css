@@ -1,0 +1,44 @@
+/* Team / compare views — extra styles (loaded on demand by js/views/{teams,team,compare}.js). */
+
+.back-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+.back-row .btn { height: 34px; }
+
+/* key / value list */
+.kv { display: grid; }
+.kv > div { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 11px 0; border-bottom: 1px solid var(--border); }
+.kv > div:last-child { border-bottom: 0; }
+.kv span { color: var(--text-2); }
+.kv b { font-weight: 650; font-variant-numeric: tabular-nums; text-align: right; }
+.kv small { color: var(--text-3); margin-left: 8px; font-weight: 400; }
+
+/* colour key beside a team name (identity comes from the dot, text stays in text tokens) */
+.vs-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; box-shadow: 0 0 0 2px var(--surface-1); }
+
+/* team cards: sparkline */
+.team-card .spark { height: 34px; margin-top: 10px; }
+.team-card .spark svg { display: block; width: 100%; height: 34px; overflow: visible; }
+.team-card .form { margin-top: 2px; }
+.team-card .name-row { min-width: 0; }
+.team-card h3 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* compact team header used on the compare page */
+.team-snap {
+  display: flex; align-items: center; gap: 16px; padding: 18px 20px; overflow: hidden; flex-wrap: wrap;
+  background:
+    radial-gradient(420px 180px at 0% 0%, color-mix(in srgb, var(--accent, var(--s1)) 22%, transparent), transparent 70%),
+    var(--surface-1);
+}
+.team-snap h2 { font-size: 20px; letter-spacing: -.02em; display: flex; align-items: center; gap: 8px; }
+.team-snap .snap-meta { color: var(--text-3); font-size: 12.5px; margin: 2px 0 8px; }
+.team-snap .nums { margin-left: auto; display: flex; gap: 20px; text-align: right; }
+.team-snap .nums b { display: block; font-size: 24px; letter-spacing: -.03em; line-height: 1.1; }
+.team-snap .nums small { color: var(--text-3); font-size: 12px; }
+
+/* result chips in tables (pill + score) */
+.res-line { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.res-line + .res-line { margin-left: 14px; }
+.res-line small { color: var(--text-3); }
+
+.picker { padding: 14px 16px; display: flex; align-items: center; gap: 14px; }
+.picker .col { display: grid; gap: 6px; min-width: 0; }
+.picker .team { font-size: 15px; }
