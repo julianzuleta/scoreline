@@ -151,3 +151,12 @@ test('describeCoverage says what is missing', () => {
   assert.match(describeCoverage({ matches: 380, withStats: 0, withEvents: 380 }).long, /380 finished matches · team stats on 0 · goal\/card events on 380/);
   assert.equal(describeCoverage({ matches: 0, withStats: 0, withEvents: 0 }), null);
 });
+
+test('the selected tournament is carried in the URL (and only when chosen)', () => {
+  assert.equal(readScope('?league=arg.1&tournament=6').tournament, '6');
+  assert.equal(readScope('?tournament=<script>').tournament, null, 'junk is ignored');
+  assert.equal(readScope('').tournament, null);
+  const p = new URLSearchParams(writeScope('?fixtures=demo', { league: 'arg.1', season: 2025, range: { id: 'all' }, tournament: '1', currentYear: 2026 }));
+  assert.equal(p.get('tournament'), '1'); assert.equal(p.get('league'), 'arg.1'); assert.equal(p.get('fixtures'), 'demo');
+  assert.ok(!new URLSearchParams(writeScope('?tournament=1', { league: 'arg.1', range: { id: 'all' }, tournament: null, currentYear: 2026 })).has('tournament'));
+});

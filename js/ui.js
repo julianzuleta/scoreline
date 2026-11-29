@@ -1,5 +1,8 @@
 // Small DOM + formatting helpers shared by every view.
 import { href } from './router.js';
+import { t, locale, ordinal } from './i18n.js';
+
+export { ordinal }; // 1st / 1.º — follows the language
 
 /** Hyperscript. Props: class, style(str|obj), on*, dataset, aria-*, any attr. Children: Node|string|number|array|falsy. */
 export function h(tag, props, ...children) {
@@ -26,28 +29,35 @@ export function append(el, children) {
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 /* ───────── formatting ───────── */
-const nf = (d) => new Intl.NumberFormat('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d });
-const nf0 = nf(0), nf1 = nf(1), nf2 = nf(2);
+// Number and date formats follow the active language (Spanish uses a decimal comma, "28 nov", …). Formatters are cached per locale.
+const nfCache = new Map();
+const nf = (d, extra = {}) => {
+  const k = `${locale()}|${d}|${JSON.stringify(extra)}`;
+  if (!nfCache.has(k)) nfCache.set(k, new Intl.NumberFormat(locale(), { minimumFractionDigits: d, maximumFractionDigits: d, ...extra }));
+  return nfCache.get(k);
+};
 const dash = '–';
 const ok = (v) => v !== null && v !== undefined && Number.isFinite(v);
 export const fmt = {
-  int: (v) => (ok(v) ? nf0.format(v) : dash),
-  n1: (v) => (ok(v) ? nf1.format(v) : dash),
-  n2: (v) => (ok(v) ? nf2.format(v) : dash),
+  int: (v) => (ok(v) ? nf(0).format(v) : dash),
+  n1: (v) => (ok(v) ? nf(1).format(v) : dash),
+  n2: (v) => (ok(v) ? nf(2).format(v) : dash),
+  /** v with exactly d decimals, in the active language (use this instead of toFixed in anything the user reads). */
+  num: (v, d = 1) => (ok(v) ? nf(d).format(v) : dash),
   pct: (v, d = 0) => (ok(v) ? `${nf(d).format(v * 100)}%` : dash),
   pctRaw: (v, d = 0) => (ok(v) ? `${nf(d).format(v)}%` : dash),
-  signed: (v) => (ok(v) ? (v > 0 ? `+${nf0.format(v)}` : v < 0 ? `−${nf0.format(-v)}` : '0') : dash),
-  compact: (v) => (ok(v) ? new Intl.NumberFormat('en-GB', { notation: 'compact', maximumFractionDigits: 1 }).format(v) : dash),
-  date: (ts) => new Date(ts).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }),
-  dateLong: (ts) => new Date(ts).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
-  dateShort: (ts) => new Date(ts).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }),
-  time: (ts) => new Date(ts).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
+  signed: (v) => (ok(v) ? (v > 0 ? `+${nf(0).format(v)}` : v < 0 ? `−${nf(0).format(-v)}` : '0') : dash),
+  compact: (v) => (ok(v) ? new Intl.NumberFormat(locale(), { notation: 'compact', maximumFractionDigits: 1 }).format(v) : dash),
+  date: (ts) => new Date(ts).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' }),
+  dateLong: (ts) => new Date(ts).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
+  dateShort: (ts) => new Date(ts).toLocaleDateString(locale(), { day: 'numeric', month: 'short' }),
+  time: (ts) => new Date(ts).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }),
   ago: (ts) => {
     const s = Math.max(0, (Date.now() - ts) / 1000);
-    if (s < 45) return 'just now';
-    if (s < 3600) return `${Math.round(s / 60)} min ago`;
-    if (s < 86400) return `${Math.round(s / 3600)} h ago`;
-    return `${Math.round(s / 86400)} d ago`;
+    if (s < 45) return t('just now');
+    if (s < 3600) return t('{n} min ago', { n: Math.round(s / 60) });
+    if (s < 86400) return t('{n} h ago', { n: Math.round(s / 3600) });
+    return t('{n} d ago', { n: Math.round(s / 86400) });
   },
 };
 
@@ -74,8 +84,8 @@ export function teamLink(team, { size = '', name = 'short', right = false, link 
 }
 
 export function formPills(results, { lg = false } = {}) {
-  return h('span', { class: 'form', 'aria-label': `Form: ${results.join(' ')}` }, results.map((r) =>
-    h('span', { class: `pill ${r}${lg ? ' lg' : ''}`, title: { W: 'Win', D: 'Draw', L: 'Loss' }[r] }, r)));
+  return h('span', { class: 'form', 'aria-label': t('Form: {results}', { results: results.map((r) => t(r)).join(' ') }) }, results.map((r) =>
+    h('span', { class: `pill ${r}${lg ? ' lg' : ''}`, title: { W: t('Win'), D: t('Draw'), L: t('Loss') }[r] }, t(r))));
 }
 
 /* ───────── layout bits ───────── */
@@ -93,7 +103,7 @@ export function tile({ label, value, sub, span = 'col-3', title }) {
   return h('div', { class: `card tile ${span}`, title }, h('div', { class: 'label' }, label), h('div', { class: 'value' }, value), sub != null && h('div', { class: 'sub' }, sub));
 }
 
-export function empty(msg = 'Nothing to show yet.') { return h('div', { class: 'empty' }, msg); }
+export function empty(msg = t('Nothing to show yet.')) { return h('div', { class: 'empty' }, msg); }
 
 /** Segmented control: options [{value,label}] → .seg */
 export function segmented(options, current, onChange, { sm = false, label } = {}) {
@@ -132,8 +142,6 @@ export function skeletonPage() {
       h('div', { class: 'skeleton sk-chart col-8' }), h('div', { class: 'skeleton sk-chart col-4' })));
 }
 
-/** Zero-pad / ordinal helpers */
-export const ordinal = (n) => { const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
 
 /** Mirrored head-to-head stat bars. rows: [{name, a, b, fmt?, lowerIsBetter?}] */
 export function statBars(rows, { colorA = 'var(--s1)', colorB = 'var(--s2)' } = {}) {

@@ -6,6 +6,7 @@
 //    (either bound of a custom range may be empty).
 
 import { isLeague, DEFAULT_LEAGUE } from './leagues.js';
+import { t, tn, locale } from './i18n.js';
 
 export const FIRST_SEASON = 1992; // the Premier League's first season is 1992-93; the search never goes back further
 
@@ -52,11 +53,8 @@ export function coverageDetail(events) {
 export function describeCoverage(detail) {
   if (!detail?.matches) return null;
   const { matches: n, withStats: s, withEvents: e } = detail;
-  const missing = [];
-  if (s === 0) missing.push('team stats (possession, shots…)');
-  if (e === 0) missing.push('goal and card events');
-  const short = missing.length === 2 ? 'scores only' : s === 0 ? 'no team stats' : e === 0 ? 'no goal/card events' : s < n || e < n ? 'some matches incomplete' : '';
-  return { short, long: `${n} finished matches · team stats on ${s} · goal/card events on ${e}` };
+  const short = s === 0 && e === 0 ? t('scores only') : s === 0 ? t('no team stats') : e === 0 ? t('no goal/card events') : s < n || e < n ? t('some matches incomplete') : '';
+  return { short, long: t('{n} finished matches · team stats on {s} · goal/card events on {e}', { n, s, e }) };
 }
 
 /** Does ESPN's season window (leagues[0].season) contain this `YYYYMMDD` date? Guards against ESPN silently answering with a different season. */
@@ -78,7 +76,7 @@ export function parseDay(s) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s ?? '');
   return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getTime() : null;
 }
-const fmtDay = (ms) => (ms == null ? null : new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }));
+const fmtDay = (ms) => (ms == null ? null : new Date(ms).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' }));
 
 export const RANGE_PRESETS = [
   { id: 'all', label: 'Whole season' },
@@ -111,7 +109,7 @@ export const monthRange = (id) => parseRange(`m:${id}`);
  */
 export function resolveRange(range, matches) {
   const r = typeof range === 'string' ? parseRange(range) : (range ?? { id: 'all' });
-  let fromMs = null, toMs = null, label = 'Whole season';
+  let fromMs = null, toMs = null, label = t('Whole season');
   const preset = RANGE_PRESETS.find((p) => p.id === r.id);
   const finished = (matches ?? []).filter((m) => m.completed).map((m) => m.ts);
   if (preset?.days && finished.length) {
@@ -121,16 +119,16 @@ export function resolveRange(range, matches) {
     d.setDate(d.getDate() - (preset.days - 1));
     fromMs = d.getTime();
     toMs = endOfDay(anchor);
-    label = preset.label;
+    label = t(preset.label);
   } else if (r.month) {
     const [y, mo] = r.month.split('-').map(Number);
     fromMs = new Date(y, mo - 1, 1).getTime();
     toMs = endOfDay(new Date(y, mo, 0).getTime());
-    label = new Date(y, mo - 1, 1).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+    label = new Date(y, mo - 1, 1).toLocaleDateString(locale(), { month: 'long', year: 'numeric' });
   } else if (r.from || r.to) {
     fromMs = r.from ? startOfDay(parseDay(r.from)) : null;
     toMs = r.to ? endOfDay(parseDay(r.to)) : null;
-    label = `${fmtDay(fromMs) ?? 'Start'} – ${fmtDay(toMs) ?? 'End'}`;
+    label = `${fmtDay(fromMs) ?? t('Start')} – ${fmtDay(toMs) ?? t('End')}`;
   }
   return { id: fromMs == null && toMs == null ? 'all' : r.id, fromMs, toMs, active: fromMs != null || toMs != null, label };
 }
@@ -150,7 +148,7 @@ export function monthsOf(matches) {
     map.set(id, e);
   }
   return [...map.values()].sort((a, b) => a.id.localeCompare(b.id))
-    .map((e) => ({ ...e, label: new Date(e.year, e.month, 1).toLocaleDateString('en-GB', { month: 'short' }) }));
+    .map((e) => ({ ...e, label: new Date(e.year, e.month, 1).toLocaleDateString(locale(), { month: 'short' }).replace(/\.$/, '') }));
 }
 
 /* ───────────────────────── URL state ───────────────────────── */
@@ -163,13 +161,15 @@ export function readScope(search) {
   return {
     league: isLeague(league) ? league : DEFAULT_LEAGUE,
     season: Number.isFinite(y) && y >= FIRST_SEASON && y < 2100 ? y : null,
+    tournament: /^[\w-]{1,12}$/.test(p.get('tournament') ?? '') ? p.get('tournament') : null, // a stage id from ESPN, e.g. "6"
     range: parseRange(p.get('range')),
   };
 }
 
 /** Write the scope into a query string, preserving unrelated params (e.g. ?fixtures=demo). Defaults (Premier League, current season, whole season) are omitted. */
-export function writeScope(search, { league = DEFAULT_LEAGUE, season, range, currentYear }) {
+export function writeScope(search, { league = DEFAULT_LEAGUE, season, range, tournament = null, currentYear }) {
   const p = new URLSearchParams(search);
+  if (tournament) p.set('tournament', String(tournament)); else p.delete('tournament');
   if (league && league !== DEFAULT_LEAGUE) p.set('league', league); else p.delete('league');
   if (season != null && season !== currentYear) p.set('season', String(season)); else p.delete('season');
   if (range && range.id !== 'all') p.set('range', range.id); else p.delete('range');

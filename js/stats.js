@@ -3,6 +3,7 @@
 
 import { BUCKETS } from './model.js';
 import { zoneFor } from './leagues.js';
+import { t, fmtNum } from './i18n.js';
 
 export { BUCKETS };
 export const pointsFor = (gf, ga) => (gf > ga ? 3 : gf === ga ? 1 : 0);
@@ -120,8 +121,9 @@ const byTable = (a, b) => b.Pts - a.Pts || b.GD - a.GD || b.GF - a.GF || a.name.
  * @param opts.last  only each team's last N games
  * @param opts.upTo  only each team's first N games (position history)
  * @param opts.zones table bands for this league (see leagues.js); defaults to the Premier League's
+ * @param opts.groups zones/groups [{name, teamIds}]: each club is ranked within its own group and `zones` applies per group
  */
-export function standings(gamesMap, teams, { venue = 'all', last = null, upTo = null, zones } = {}) {
+export function standings(gamesMap, teams, { venue = 'all', last = null, upTo = null, zones, groups } = {}) {
   const rows = [];
   for (const [id, all] of gamesMap) {
     let gs = upTo ? all.slice(0, upTo) : all;
@@ -131,6 +133,7 @@ export function standings(gamesMap, teams, { venue = 'all', last = null, upTo = 
     rows.push({ teamId: id, name: t?.name ?? id, ...tally(gs) });
   }
   rows.sort(byTable);
+  if (groups?.length > 1) return rankWithinGroups(rows, groups, zones);
   const n = rows.length;
   rows.forEach((r, i) => {
     r.rank = i + 1;
@@ -139,12 +142,36 @@ export function standings(gamesMap, teams, { venue = 'all', last = null, upTo = 
   return rows;
 }
 
-/** Table after each team's N-th game, for N = 1..max. */
-export function positionHistory(gamesMap, teams) {
+/**
+ * Rank each club inside its own group (rows must already be sorted). Clubs missing from every group are kept, in an "Other" group.
+ * The result is ordered by rank within group, then by group, so every group's leader comes first.
+ */
+function rankWithinGroups(rows, groups, zones) {
+  const where = new Map();
+  groups.forEach((g, gi) => g.teamIds.forEach((id) => where.set(id, gi)));
+  const names = groups.map((g) => g.name);
+  const buckets = groups.map(() => []);
+  const loose = [];
+  for (const r of rows) { const gi = where.get(r.teamId); (gi == null ? loose : buckets[gi]).push(r); }
+  if (loose.length) { buckets.push(loose); names.push('Other'); }
+  buckets.forEach((b, gi) => b.forEach((r, i) => { r.group = names[gi]; r.groupIndex = gi; r.rank = i + 1; r.zone = zoneFor(i + 1, b.length, zones); }));
+  return buckets.flat().sort((a, b) => a.rank - b.rank || a.groupIndex - b.groupIndex);
+}
+
+/** Split standings() output into one table per group, in group order: [{name, rows}] (a single entry when there are no groups). */
+export function splitByGroup(rows) {
+  if (!rows.some((r) => r.group)) return [{ name: null, rows }];
+  const out = new Map();
+  for (const r of rows) { if (!out.has(r.groupIndex)) out.set(r.groupIndex, { name: r.group, rows: [] }); out.get(r.groupIndex).rows.push(r); }
+  return [...out.entries()].sort((a, b) => a[0] - b[0]).map(([, v]) => ({ ...v, rows: v.rows.sort((a, b) => a.rank - b.rank) }));
+}
+
+/** Table after each team's N-th game, for N = 1..max. `opts` is passed to standings() (zones, groups). */
+export function positionHistory(gamesMap, teams, opts = {}) {
   const maxN = Math.max(0, ...[...gamesMap.values()].map((g) => g.length));
   const byTeam = new Map([...gamesMap.keys()].map((id) => [id, { rank: [], points: [] }]));
   for (let n = 1; n <= maxN; n++) {
-    for (const r of standings(gamesMap, teams, { upTo: n })) {
+    for (const r of standings(gamesMap, teams, { ...opts, upTo: n })) {
       const h = byTeam.get(r.teamId);
       h.rank.push(r.rank);
       h.points.push(r.Pts);
@@ -255,15 +282,15 @@ export function goalBuckets(games) {
 /* ───────────────────────── radar / percentiles ───────────────────────── */
 
 export const RADAR_METRICS = [
-  { key: 'gfPg', label: 'Goals scored', invert: false, fmt: (v) => v.toFixed(2) },
-  { key: 'gaPg', label: 'Goals conceded', invert: true, fmt: (v) => v.toFixed(2) },
-  { key: 'shotsPg', label: 'Shots', invert: false, fmt: (v) => v.toFixed(1) },
-  { key: 'sotPg', label: 'Shots on target', invert: false, fmt: (v) => v.toFixed(1) },
-  { key: 'possession', label: 'Possession', invert: false, fmt: (v) => `${v.toFixed(1)}%` },
-  { key: 'conversion', label: 'Conversion', invert: false, fmt: (v) => `${(v * 100).toFixed(1)}%` },
-  { key: 'shotsAgainstPg', label: 'Shots faced', invert: true, fmt: (v) => v.toFixed(1) },
-  { key: 'cornersPg', label: 'Corners', invert: false, fmt: (v) => v.toFixed(1) },
-  { key: 'cardsPg', label: 'Discipline', invert: true, fmt: (v) => `${v.toFixed(2)} cards/g` },
+  { key: 'gfPg', label: 'Goals scored', invert: false, fmt: (v) => fmtNum(v, 2) },
+  { key: 'gaPg', label: 'Goals conceded', invert: true, fmt: (v) => fmtNum(v, 2) },
+  { key: 'shotsPg', label: 'Shots', invert: false, fmt: (v) => fmtNum(v, 1) },
+  { key: 'sotPg', label: 'Shots on target', invert: false, fmt: (v) => fmtNum(v, 1) },
+  { key: 'possession', label: 'Possession', invert: false, fmt: (v) => `${fmtNum(v, 1)}%` },
+  { key: 'conversion', label: 'Conversion', invert: false, fmt: (v) => `${fmtNum(v * 100, 1)}%` },
+  { key: 'shotsAgainstPg', label: 'Shots faced', invert: true, fmt: (v) => fmtNum(v, 1) },
+  { key: 'cornersPg', label: 'Corners', invert: false, fmt: (v) => fmtNum(v, 1) },
+  { key: 'cardsPg', label: 'Discipline', invert: true, fmt: (v) => t('{v} cards/g', { v: fmtNum(v, 2) }) },
 ];
 
 function pctRank(values, v) {

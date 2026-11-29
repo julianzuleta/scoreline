@@ -13,6 +13,15 @@
     if (v && typeof v === 'object') for (const k of Object.keys(v)) { if (k === 'e' || k === 'raw') continue; walk(v[k], `${path}.${k}`, issues); }
   }
 
+  function strings(v, out, depth = 0) {
+    if (depth > 12) return out;
+    if (typeof v === 'string') out.push(v);
+    else if (Array.isArray(v)) v.slice(0, 200).forEach((x) => strings(x, out, depth + 1));
+    else if (v && typeof v === 'object') for (const k of Object.keys(v)) if (k !== 'e' && k !== 'raw') strings(v[k], out, depth + 1);
+    return out;
+  }
+  window.__chartStrings = [];
+
   function report() {
     let el = document.getElementById('__chart-report');
     if (!el) { el = document.createElement('script'); el.type = 'application/json'; el.id = '__chart-report'; document.body.appendChild(el); }
@@ -29,6 +38,7 @@
           const title = el.getAttribute('aria-label') || '(untitled)';
           const issues = [];
           walk(opt, 'option', issues);
+          window.__chartStrings.push(...strings({ s: opt.series, x: opt.xAxis, y: opt.yAxis, l: opt.legend, r: opt.radar, v: opt.visualMap, t: opt.title }, []));
           if (!opt || !Array.isArray(opt.series) || !opt.series.length) issues.push('no series');
           window.__charts.push({ title, series: (opt.series || []).map((s) => ({ type: s.type, n: Array.isArray(s.data) ? s.data.length : null })) });
           if (issues.length) window.__chartIssues.push({ title, issues: issues.slice(0, 5) });

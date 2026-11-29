@@ -2,6 +2,7 @@
 import { h, esc } from './ui.js';
 import { dataTable } from './components/table.js';
 import { onPins } from './pins.js';
+import { t } from './i18n.js';
 
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const hasECharts = () => typeof window.echarts !== 'undefined';
@@ -156,8 +157,8 @@ export function chartCard({ title, subtitle, height = 320, span = 'col-6', optio
   };
 
   const toggle = table && hasECharts()
-    ? h('div', { class: 'seg sm', role: 'group', 'aria-label': 'View' },
-      ['chart', 'table'].map((m) => h('button', { type: 'button', 'data-m': m, 'aria-pressed': String(m === mode), onClick: () => showMode(m) }, m === 'chart' ? 'Chart' : 'Table')))
+    ? h('div', { class: 'seg sm', role: 'group', 'aria-label': t('View') },
+      ['chart', 'table'].map((m) => h('button', { type: 'button', 'data-m': m, 'aria-pressed': String(m === mode), onClick: () => showMode(m) }, m === 'chart' ? t('Chart') : t('Table'))))
     : null;
 
   const el = h('section', { class: `card ${span}` },
@@ -171,7 +172,7 @@ export function chartCard({ title, subtitle, height = 320, span = 'col-6', optio
   if (!hasECharts()) {
     chartEl.hidden = true;
     if (table) showMode('table');
-    else tableEl.replaceChildren(h('div', { class: 'empty' }, 'Charts need ECharts, which could not be loaded.'));
+    else tableEl.replaceChildren(h('div', { class: 'empty' }, t('Charts need ECharts, which could not be loaded.')));
     tableEl.hidden = false;
   } else ro.observe(chartEl);
   return el;

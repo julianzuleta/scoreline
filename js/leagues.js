@@ -9,6 +9,8 @@
 // Champions League places, play-off spots etc. varies by season. Positions are counted from the top
 // (`top`, `europe`) and from the bottom (`playoff`, `rel`).
 
+import { t, ordinal } from './i18n.js';
+
 export const DEFAULT_LEAGUE = 'eng.1';
 
 export const LEAGUES = {
@@ -17,11 +19,37 @@ export const LEAGUES = {
   'ger.1': { slug: 'ger.1', name: 'Bundesliga', country: 'Germany', clubs: 18, zones: { top: 4, europe: 2, playoff: 1, rel: 2 } },
   'ita.1': { slug: 'ita.1', name: 'Serie A', country: 'Italy', clubs: 20, zones: { top: 4, europe: 2, playoff: 0, rel: 3 } },
   'fra.1': { slug: 'fra.1', name: 'Ligue 1', country: 'France', clubs: 18, zones: { top: 3, europe: 3, playoff: 1, rel: 2 } },
+  // Argentina plays calendar-year seasons made of tournaments (Apertura, Clausura), each with a group stage in two
+  // zones of 15 and then knockouts. `zones` applies *per zone*: the top 8 of each zone reach the knockouts.
+  'arg.1': {
+    slug: 'arg.1', name: 'Liga Profesional', country: 'Argentina', clubs: 30, format: 'tournaments', yearModel: 'calendar', firstSeason: 2002,
+    groups: 2, zones: { top: 8, europe: 0, playoff: 0, rel: 0 }, zoneLabels: { top: 'Knockout places' },
+  },
 };
 
 export const leagueList = Object.values(LEAGUES);
 export const isLeague = (slug) => Object.prototype.hasOwnProperty.call(LEAGUES, slug);
 export const getLeague = (slug) => (isLeague(slug) ? LEAGUES[slug] : LEAGUES[DEFAULT_LEAGUE]);
+
+/** Does this league run as separate tournaments (with their own tables and knockouts) rather than one season-long table? */
+export const isTournamentLeague = (league) => league?.format === 'tournaments';
+
+/* ── seasons: European leagues run Aug–May and are named by the year they start ("2026-27"); Argentina's run
+      January–December and are named by the calendar year ("2026"). ── */
+export const firstSeasonOf = (league) => league?.firstSeason ?? 1992;
+export function seasonLabelFor(league, year) {
+  return league?.yearModel === 'calendar' ? String(year) : `${year}-${String((year + 1) % 100).padStart(2, '0')}`;
+}
+/** The season in progress now (European: rolls over on 1 June, like ESPN's season window; calendar: the current year). */
+export function currentSeasonFor(league, now = new Date()) {
+  if (league?.yearModel === 'calendar') return now.getUTCFullYear();
+  return now.getUTCMonth() >= 5 ? now.getUTCFullYear() : now.getUTCFullYear() - 1;
+}
+/** "2026-27 English Premier League" → "2026-27"; "2014/15 Primera División" → "2014/15"; falls back to `fallback`. */
+export function labelFromDisplayName(displayName, fallback = null) {
+  const m = /^\s*(\d{4}(?:[-/]\d{2,4})?)/.exec(String(displayName ?? ''));
+  return m ? m[1] : fallback;
+}
 
 /** 'top' | 'europe' | 'playoff' | 'rel' | null for a 1-based table position in a league of `n` clubs. */
 export function zoneFor(rank, n, zones = LEAGUES[DEFAULT_LEAGUE].zones) {
@@ -34,18 +62,16 @@ export function zoneFor(rank, n, zones = LEAGUES[DEFAULT_LEAGUE].zones) {
   return null;
 }
 
-const ord = (v) => { const s = ['th', 'st', 'nd', 'rd'], m = v % 100; return v + (s[(m - 20) % 10] || s[m] || s[0]); };
-
 /** Legend entries for the bands, in table order: [{key, label}] */
-export function zoneBands(zones, n) {
+export function zoneBands(zones, n, labels = {}) {
   const { top = 0, europe = 0, playoff = 0, rel = 0 } = zones ?? {};
   const out = [];
-  if (top) out.push({ key: 'top', label: `Top ${top}` });
-  if (europe) out.push({ key: 'europe', label: europe === 1 ? ord(top + 1) : `${ord(top + 1)}–${ord(top + europe)}` });
-  if (playoff) out.push({ key: 'playoff', label: `${ordPlayoff(n, rel, playoff)} (play-off)` });
-  if (rel) out.push({ key: 'rel', label: `Bottom ${rel}` });
+  if (top) out.push({ key: 'top', label: labels.top ? t('Top {n} · {label}', { n: top, label: t(labels.top) }) : t('Top {n}', { n: top }) });
+  if (europe) out.push({ key: 'europe', label: europe === 1 ? ordinal(top + 1) : `${ordinal(top + 1)}–${ordinal(top + europe)}` });
+  if (playoff) out.push({ key: 'playoff', label: t('{place} (play-off)', { place: ordPlayoff(n, rel, playoff) }) });
+  if (rel) out.push({ key: 'rel', label: t('Bottom {n}', { n: rel }) });
   return out;
 }
-const ordPlayoff = (n, rel, playoff) => (playoff === 1 ? ord(n - rel) : `${ord(n - rel - playoff + 1)}–${ord(n - rel)}`);
+const ordPlayoff = (n, rel, playoff) => (playoff === 1 ? ordinal(n - rel) : `${ordinal(n - rel - playoff + 1)}–${ordinal(n - rel)}`);
 
 export const ZONE_COLOR = { top: 'var(--s1)', europe: 'var(--s3)', playoff: 'var(--warning)', rel: 'var(--critical)' };

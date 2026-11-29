@@ -1,0 +1,67 @@
+// Spanish translations — Matches explorer (js/views/matches.js). Keys are the exact English text used in the code.
+export default {
+  // table columns
+  'Date': 'Fecha',
+  'MW': 'Jor.',
+  'Matchweek (by games played)': 'Jornada (según partidos jugados)',
+  'Home': 'Local',
+  'Score': 'Resultado',
+  'Away': 'Visitante',
+  'Venue': 'Estadio',
+  'Attendance': 'Asistencia',
+  'Reported attendance (blank when unknown)': 'Asistencia informada (en blanco si se desconoce)',
+  'Goals': 'Goles',
+  'Cards': 'Tarjetas',
+  'Home – away possession': 'Posesión local – visitante',
+  'Home – away shots': 'Tiros local – visitante',
+  'Scorers': 'Goleadores',
+  '(og)': '(ag)',
+  'LIVE': 'EN VIVO',
+  'Open match details': 'Abrir detalles del partido',
+  'Kick-off time': 'Hora de inicio',
+
+  // summary line
+  '{n} upcoming fixture': '{n} partido próximo',
+  '{n} upcoming fixtures': '{n} partidos próximos',
+  '{n} match': '{n} partido',
+  '{n} matches': '{n} partidos',
+  '{goals} goals': '{goals} goles',
+  '{n} goals/game': '{n} goles/partido',
+  '{n} upcoming': '{n} próximos',
+
+  // cards layout
+  '{home} v {away}, {date} {time}': '{home} vs {away}, {date} {time}',
+  'No matches fit these filters.': 'Ningún partido coincide con estos filtros.',
+  'Upcoming fixtures': 'Próximos partidos',
+  'Other matches': 'Otros partidos',
+  'Matchweek {n}': 'Jornada {n}',
+  '{n} match · from {date}': '{n} partido · desde {date}',
+  '{n} matches · from {date}': '{n} partidos · desde {date}',
+  '{n} match · {goals} goals · {date}': '{n} partido · {goals} goles · {date}',
+  '{n} matches · {goals} goals · {date}': '{n} partidos · {goals} goles · {date}',
+
+  // filters
+  'All': 'Todos',
+  'Home win': 'Victoria local',
+  'Away win': 'Victoria visitante',
+  'Result': 'Resultado',
+  'Pick a team to filter by home or away': 'Elige un equipo para filtrar por local o visitante',
+  'All teams': 'Todos los equipos',
+  'Team': 'Equipo',
+  'All matchweeks': 'Todas las jornadas',
+  'Matchweek': 'Jornada',
+  'All stages': 'Todas las fases',
+  'League phase': 'Fase regular',
+  'Stage': 'Fase',
+  'Finished': 'Finalizados',
+  'Upcoming': 'Próximos',
+  'Status': 'Estado',
+  'Search teams, scorers, venues…': 'Buscar equipos, goleadores, estadios…',
+  'Search matches': 'Buscar partidos',
+  'Layout': 'Diseño',
+
+  // page
+  'Matches': 'Partidos',
+  'Match explorer': 'Explorador de partidos',
+  'Every game in {period}. Filter by team, matchweek or result, then open any match for its timeline, stats and lineups.': 'Todos los partidos en {period}. Filtra por equipo, jornada o resultado y abre cualquier partido para ver su cronología, estadísticas y alineaciones.',
+};

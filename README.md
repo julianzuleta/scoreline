@@ -1,6 +1,6 @@
 # Scoreline — football league dashboard
 
-A single-page dashboard of every match and team in the **Premier League, La Liga, Bundesliga, Serie A and Ligue 1**, season by season: standings, points race, position history, attack-vs-defence, scoreline heatmap, per-team deep dives, a match explorer with a detail drawer, player leaderboards, a results grid, head-to-head comparison, and season records.
+A single-page dashboard of every match and team in the **Premier League, La Liga, Bundesliga, Serie A, Ligue 1 and Argentina's Liga Profesional**, season by season: standings, points race, position history, attack-vs-defence, scoreline heatmap, per-team deep dives, a match explorer with a detail drawer, player leaderboards, a results grid, head-to-head comparison, and season records.
 
 Nothing is hosted in this repo except code. Match data and team crests load **at runtime** from remote sources:
 
@@ -23,6 +23,16 @@ python3 -m http.server 8080      # or: npm start
 
 The first load fetches one scoreboard per played matchday. Finished matchdays are cached in IndexedDB (they never change), so later loads are near-instant. **Refresh** (top right) re-fetches; while any match is live the app re-polls every minute.
 
+## Language (English / Español)
+
+The **EN | ES** switch in the top bar changes the whole interface: every label, chart title and tooltip, table header, banner and the match drawer, plus number and date formats (Spanish uses a decimal comma and "28 nov"). The page re-renders in place, so your league, season, date range, tournament and pinned clubs stay put.
+
+- The first language comes from `?lang=es`, then your last choice (saved in the browser), then the browser's language list; anything else starts in English. The choice is also written to the URL, so a link keeps its language.
+- It is a neutral Latin‑American Spanish (*Tabla de posiciones*, *Jornada*, *Zona*, *Fase final*). The word list is in [`js/i18n/es/GLOSSARY.md`](js/i18n/es/GLOSSARY.md); change a term there and in the dictionaries to localise it differently (e.g. Spain's *Clasificación* / *Jornada*).
+- Text that comes straight from ESPN stays as ESPN publishes it (match recaps and headlines are English). Names of stages (*Round of 16*, *Quarterfinals*…) and groups are translated by pattern; team, club and player names are never translated.
+- **How it works:** the English text is the key. `t('Matchweek {n}', { n })` returns it unchanged in English and looks the Spanish up in `js/i18n/es/*.js` (one file per area) otherwise. A string with no translation falls back to English instead of breaking the page. Static text in `index.html` is marked with `data-i18n`, `data-i18n-aria-label`, `data-i18n-title` or `data-i18n-content`. To add a language, add an entry to `LANGS` and `LOADERS` in `js/i18n.js` and a `js/i18n/<code>/` folder shaped like `es/`.
+- **Keeping it complete:** `node tools/i18n-check.mjs` fails on any string in the code that has no Spanish entry, on `{placeholder}` mismatches, on conflicting duplicates and on empty entries (`--strict` also flags unused and untranslated ones). `node tools/node-smoke.mjs --lang=es` renders every page in Spanish and fails on missing keys and on English left on the page. `--dump` prints every string a page shows, for a native speaker to read through.
+
 ## Pages
 
 `#/overview` · `#/teams` · `#/team/<id>` · `#/matches` · `#/compare` · `#/players` · `#/grid` · `#/records`.
@@ -32,12 +42,23 @@ Press `⌘K` / `Ctrl K` (or `/`) to search teams and matches. Every chart has a 
 
 A scope bar under the header applies to every page:
 
-- **League**: Premier League, La Liga, Bundesliga, Serie A or Ligue 1 (also reachable from the `⌘K` palette). Each league has its own seasons, pinned clubs and cache. League slugs (`eng.1`, `esp.1`, `ger.1`, `ita.1`, `fra.1`) are ESPN's; if one returns nothing the app says so in a banner. The table is banded per league (Champions League / Europe, relegation play-off where the league has one, relegation); the bands are *indicative* typical allocations, not official ones for the season.
+- **League**: Premier League, La Liga, Bundesliga, Serie A, Ligue 1 or Liga Profesional (also reachable from the `⌘K` palette). Each league has its own seasons, pinned clubs and cache. League slugs (`eng.1`, `esp.1`, `ger.1`, `ita.1`, `fra.1`, `arg.1`) are ESPN's; if one returns nothing the app says so in a banner. The table is banded per league (Champions League / Europe, relegation play-off where the league has one, relegation); the bands are *indicative* typical allocations, not official ones for the season.
 - **Season**: the current season loads first. In the background the app probes ESPN backwards (one request per season, using Boxing Day as the sample matchday) and adds every earlier season it finds to the menu, stopping once ESPN has nothing. Finished seasons never change, so they are cached permanently after the first load. Each season shows how much detail ESPN holds for it:
   **Full stats** (scores, team stats, goal/card events), **Partial stats**, or **Scores only**. Pages degrade gracefully: charts that need missing data show an empty state rather than guessing.
+- **Tournament** (Argentina): the Liga Profesional is a calendar-year season of two tournaments, Apertura (January–May) and Clausura (July–November), each a league phase in two zones followed by knockouts. When a season has several, a Tournament picker appears and the page opens on the latest one that has started. See below.
 - **Dates**: *Whole season*, *Last 7 / 30 / 60 / 90 days* (anchored on the latest finished match, so they also work for past seasons), a month picker, or a custom from/to. The standings, charts, players and records are recomputed for just those matches, so a range is a "mini-table" of that window. In a range, "game n" counts from the start of the range, while matchweek labels stay true to the season.
 
 All three live in the address bar (`?league=esp.1&season=2024&range=m:2024-10`), so a view can be shared or bookmarked. Switching league resets the season and range.
+
+## Argentina: tournaments, zones and playoffs
+
+ESPN's data for `arg.1` was checked against real payloads (saved in `.fixtures/` for the tests). It lists every season since 2002 with its stages, and each match names its stage, so the app can separate the parts:
+
+- **Seasons** are named by calendar year ("2026"), and the season list comes from one standings request instead of probing dates. Seasons differ a lot in format (2024 was a single tournament; 2013 and before had Inicial/Final with triangulars); the app follows ESPN's own list of stages.
+- **League phase → tables and stats.** The matches of the selected tournament's league phase feed every table, chart, player and record on the site, and matchweeks restart in each tournament.
+- **Zones.** When ESPN provides them, each zone is ranked on its own (two tables of 15) and the knockout band is the top 8 *per zone*. If it doesn't, all clubs are ranked together and the band widens to 16.
+- **Playoffs** (Round of 16 → Final) are kept out of the tables but shown in a Playoffs section on the Overview and in the Matches list (filter: *Stage*).
+- Not shown: relegation (decided on a multi-year average), and the official tie-break rules and points deductions (ESPN lists deductions; the table here is derived from results).
 
 ## What the data does and doesn't contain
 
@@ -51,11 +72,13 @@ The scoreboard gives, per team per match: possession, shots, shots on target, co
 
 ```sh
 npm test                                   # unit tests (model + stats, incl. real-payload checks)
-node tools/make-demo-season.mjs .fixtures/scoreboard.json .fixtures/demo   # synthetic seasons for all five leagues (mixed coverage)
+node tools/make-demo-season.mjs .fixtures/scoreboard.json .fixtures/demo   # synthetic seasons for all six leagues (mixed coverage; Argentina with zones, tournaments and playoffs)
 npm run smoke                              # render every view in Node (fake DOM + chart stub)
 npm run smoke:charts                       # same, but through the real ECharts (SSR) — needs .fixtures/echarts.min.js
 npm run smoke:matrix                       # every demo league × season × several date ranges (add --real-charts for real ECharts)
-npm run smoke:app                          # boots the real main.js and drives league/season/range switching, empty ranges and load failures
+npm run smoke:app                          # boots the real main.js and drives league/season/range switching, empty ranges, load failures and the EN ⇄ ES toggle
+npm run i18n                               # checks the Spanish dictionary against the code and index.html
+node tools/node-smoke.mjs --lang=es        # every page in Spanish (also: tools/smoke-matrix.sh --lang=es); add --dump to read every string
 tools/render-charts.sh                     # macOS: rasterise every chart to PNG (dark card colour) to eyeball them
 ```
 

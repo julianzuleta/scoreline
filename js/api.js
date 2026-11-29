@@ -20,10 +20,14 @@
 // `?fixtures=demo` reads synthetic leagues from `.fixtures/demo/<league>/<year>/` (see tools/).
 
 import { cacheGet, cacheSet } from './cache.js';
-import { seasonLabel, currentSeasonYear, coverageOf, coverageDetail, windowContains, FIRST_SEASON } from './scope.js';
-import { DEFAULT_LEAGUE } from './leagues.js';
+import { coverageOf, coverageDetail, windowContains } from './scope.js';
+import { DEFAULT_LEAGUE, getLeague, isTournamentLeague, seasonLabelFor, currentSeasonFor, firstSeasonOf } from './leagues.js';
+import { seasonStages, seasonList, groupsFromStandings } from './stages.js';
 
 const espn = (league) => `https://site.api.espn.com/apis/site/v2/sports/soccer/${league}`;
+const espnV2 = (league) => `https://site.api.espn.com/apis/v2/sports/soccer/${league}`; // standings live under v2
+const labelOf = (league, year) => seasonLabelFor(getLeague(league), year);
+const curOf = (league) => currentSeasonFor(getLeague(league));
 const LIVE_TTL = 90 * 1000; // matchdays that are not fully finished
 const FUTURE_TTL = 30 * 60 * 1000; // fixtures lists
 const PROBE_TTL = 6 * 3600 * 1000; // re-probe the *current* season now and then
@@ -121,6 +125,65 @@ export async function fetchSummary(league, eventId, { signal } = {}) {
   return payload;
 }
 
+/**
+ * ESPN standings. With no arguments: the league's current tournament, plus `seasons[]` — every season with its stages.
+ * `season` / `type` ask for a particular season / stage (type = ESPN's stage id). Past seasons are cached permanently.
+ */
+export async function fetchStandings(league, { season = null, type = null, force = false, signal } = {}) {
+  if (useFixtures) return fetchFixtureStandings(league, season, type);
+  const id = `${season ?? 'default'}:${type ?? 'default'}`;
+  const hit = await cacheRead('st', league, id);
+  const past = season != null && season !== curOf(league);
+  if (hit && !force && (past || Date.now() - hit.ts < 30 * 60 * 1000)) return hit.value;
+  const qs = new URLSearchParams();
+  if (season != null) qs.set('season', String(season));
+  if (type != null) qs.set('type', String(type));
+  const payload = await getJson(`${espnV2(league)}/standings${qs.toString() ? `?${qs}` : ''}`, { signal });
+  await cacheWrite('st', league, id, payload);
+  return payload;
+}
+
+/**
+ * For a league made of tournaments: the season's stages, and the zones of each tournament.
+ * A zones payload is only accepted if ESPN says it describes the tournament (and season) we asked for, so a payload
+ * for the wrong tournament is never shown. Anything that fails just means "zones unknown" → one combined table.
+ */
+async function tournamentExtras(league, year, { force = false } = {}) {
+  let st = null;
+  try { st = await fetchStandings(league, { force }); } catch { /* try the season-specific request below */ }
+  let seasonInfo = seasonStages(st, year);
+  if (!seasonInfo) {
+    try { const st2 = await fetchStandings(league, { season: year, force }); seasonInfo = seasonStages(st2, year); if (seasonInfo) st = st2; } catch { /* no stage info */ }
+  }
+  const groups = [];
+  if (!seasonInfo) return { seasonInfo: null, groups };
+  const take = (payload, typeId) => {
+    const g = groupsFromStandings(payload);
+    if (g.groups.length > 1 && g.typeId === String(typeId) && (g.season == null || Number(g.season) === Number(year))) { groups.push(g); return true; }
+    return false;
+  };
+  await Promise.all(seasonInfo.tournaments.map(async (t) => {
+    if (st && take(st, t.id)) return; // the default payload is this very tournament
+    try { take(await fetchStandings(league, { season: year, type: t.id, force }), t.id); } catch { /* zones unknown for this tournament */ }
+  }));
+  return { seasonInfo, groups };
+}
+
+/** A season's matchday list: ask for a date in the middle of the season's window until ESPN returns a calendar for it. */
+async function sampleCalendar(league, info) {
+  const start = Date.parse(info?.startDate), end = Date.parse(info?.endDate);
+  if (!Number.isFinite(start) || !Number.isFinite(end)) return [];
+  for (const f of [0.5, 0.42, 0.58, 0.3, 0.7, 0.2, 0.8]) {
+    const key = ymd(new Date(start + (end - start) * f));
+    try {
+      const p = await fetchScoreboard(league, key);
+      const lg = p?.leagues?.[0];
+      if (lg?.calendar?.length && (!lg.season || windowContains(lg.season, key))) return lg.calendar;
+    } catch { /* try the next date */ }
+  }
+  return [];
+}
+
 /* ───────────────────────── season discovery ───────────────────────── */
 
 const dkey = (d) => d.toISOString().slice(0, 10).replace(/-/g, '');
@@ -139,8 +202,23 @@ function weekendProbeDates(year) {
   return out;
 }
 
+/** Saturdays/Sundays spread through a calendar-year season (February–November). */
+function calendarProbeDates(year) {
+  const out = [];
+  for (const [m, d] of [[8, 15], [4, 11], [10, 10], [3, 14], [9, 12], [5, 2], [11, 7], [2, 21]]) {
+    const base = new Date(Date.UTC(year, m - 1, d));
+    const sat = new Date(base);
+    sat.setUTCDate(base.getUTCDate() + ((6 - base.getUTCDay() + 7) % 7));
+    const sun = new Date(sat);
+    sun.setUTCDate(sat.getUTCDate() + 1);
+    out.push(dkey(sat), dkey(sun));
+  }
+  return out;
+}
+
 /** Matchdays to sample, in order of preference. English seasons always have Boxing Day matches; other leagues use weekends. */
 function probeDates(league, year) {
+  if (getLeague(league).yearModel === 'calendar') return calendarProbeDates(year);
   const boxingDay = [[year, 12, 26], [year, 12, 27], [year, 12, 28], [year + 1, 1, 1], [year + 1, 1, 2], [year, 12, 20], [year, 12, 21]]
     .map(([y, m, d]) => `${y}${pad(m)}${pad(d)}`);
   return [...new Set([...(league === 'eng.1' ? boxingDay : []), ...weekendProbeDates(year)])];
@@ -156,11 +234,11 @@ export async function probeSeason(league, year, { force = false, signal } = {}) 
   const hit = await cacheRead('probe', league, year);
   if (hit && !force) {
     const v = hit.value;
-    if (v.ok && year !== currentSeasonYear()) return v; // a past season's history doesn't change
+    if (v.ok && year !== curOf(league)) return v; // a past season's history doesn't change
     if (Date.now() - hit.ts < (v.ok ? PROBE_TTL : NEG_TTL)) return v;
   }
 
-  let result = { year, label: seasonLabel(year), ok: false };
+  let result = { year, label: labelOf(league, year), ok: false };
   let transient = null;
   let errors = 0, empties = 0; // trying more dates can't fix a dead network, and a season with no matches on 10 sample days has none worth showing
   for (const dateKey of probeDates(league, year)) {
@@ -176,7 +254,7 @@ export async function probeSeason(league, year, { force = false, signal } = {}) 
     if (lg?.season && !windowContains(lg.season, dateKey)) { result = { ...result, reason: 'outside-season' }; transient = null; break; }
     if (p.events?.length) {
       result = {
-        year, label: seasonLabel(year), ok: true, coverage: coverageOf(p.events), detail: coverageDetail(p.events),
+        year, label: labelOf(league, year), ok: true, coverage: coverageOf(p.events), detail: coverageDetail(p.events),
         calendar: lg?.calendar ?? [], startDate: lg?.season?.startDate, endDate: lg?.season?.endDate,
       };
       transient = null;
@@ -194,6 +272,16 @@ export async function probeSeason(league, year, { force = false, signal } = {}) 
  * for which ESPN has nothing (network errors are skipped, not counted).
  */
 export async function discoverSeasons(league, { onFound = () => {}, signal, maxMisses = 2, batch = 3 } = {}) {
+  if (isTournamentLeague(getLeague(league))) {
+    // ESPN's standings payload lists every season of the league (with its stages): one request instead of probing
+    try {
+      const first = firstSeasonOf(getLeague(league));
+      const out = seasonList(await fetchStandings(league, { signal })).filter((x) => x.year >= first)
+        .map((x) => ({ year: x.year, label: x.label, ok: true, coverage: null, detail: null }));
+      for (const r of out) onFound(r);
+      if (out.length) return out;
+    } catch (e) { console.warn('[seasons]', e.message); }
+  }
   if (useFixtures) {
     const out = [];
     for (const y of (await fixtureManifest(league)) ?? []) {
@@ -205,9 +293,10 @@ export async function discoverSeasons(league, { onFound = () => {}, signal, maxM
   const found = [];
   let misses = 0;
   let failedBatches = 0; // consecutive batches where every probe hit a network error (offline / blocked) → give up quietly
-  for (let y = currentSeasonYear() - 1; y >= FIRST_SEASON && misses < maxMisses && failedBatches < 2; y -= batch) {
+  const firstSeason = firstSeasonOf(getLeague(league));
+  for (let y = curOf(league) - 1; y >= firstSeason && misses < maxMisses && failedBatches < 2; y -= batch) {
     if (signal?.aborted) break;
-    const years = Array.from({ length: batch }, (_, i) => y - i).filter((v) => v >= FIRST_SEASON);
+    const years = Array.from({ length: batch }, (_, i) => y - i).filter((v) => v >= firstSeason);
     const results = await Promise.all(years.map((v) => probeSeason(league, v, { signal }).catch((e) => ({ year: v, ok: false, error: e.message }))));
     failedBatches = results.every((r) => r.error) ? failedBatches + 1 : 0;
     for (const r of results) { // descending year order
@@ -238,24 +327,40 @@ async function readFixtureSeason(league, year) {
   } catch { /* single-file mode */ }
   const payloads = await Promise.all(names.map((n) => getJson(`${dir}${n}`)));
   const lg = payloads.find((p) => p?.leagues?.[0]?.season)?.leagues[0];
-  const startYear = lg ? new Date(lg.season.startDate).getUTCFullYear() : (year ?? currentSeasonYear());
+  const startYear = lg ? new Date(lg.season.startDate).getUTCFullYear() : (year ?? curOf(league));
   return { payloads, calendar: lg?.calendar ?? [], year: man ? (year ?? man[0]) : startYear };
+}
+
+/** Standings from the demo fixtures: <league>/standings.json (the season list + current zones), <league>/<year>/standings-<type>.json. */
+async function fetchFixtureStandings(league, season, type) {
+  const tries = season == null && type == null
+    ? [`${fixtureDir}${league}/standings.json`, `${fixtureDir}${league}-standings.json`]
+    : [`${fixtureDir}${league}/${season}/standings-${type ?? 'default'}.json`];
+  let err;
+  for (const url of tries) { try { return await getJson(url); } catch (e) { err = e; } }
+  throw err;
 }
 
 async function probeFixtureSeason(league, year) {
   try {
     const { payloads, calendar, year: y } = await readFixtureSeason(league, year);
     const events = payloads.flatMap((p) => p?.events ?? []);
-    return { year: y, label: seasonLabel(y), ok: true, coverage: coverageOf(events), detail: coverageDetail(events), calendar };
-  } catch { return { year, label: seasonLabel(year), ok: false, reason: 'outside-season' }; }
+    return { year: y, label: labelOf(league, y), ok: true, coverage: coverageOf(events), detail: coverageDetail(events), calendar };
+  } catch { return { year, label: labelOf(league, year), ok: false, reason: 'outside-season' }; }
 }
 
 /* ───────────────────────── loading a season ───────────────────────── */
 
 /** Every month of the season as `[from, to]` date keys (Aug → May), for the no-calendar fallback. */
-function monthWindows(year, today) {
+function monthWindows(year, today, L, info) {
   const out = [];
-  for (const [y, m] of [[year, 8], [year, 9], [year, 10], [year, 11], [year, 12], [year + 1, 1], [year + 1, 2], [year + 1, 3], [year + 1, 4], [year + 1, 5]]) {
+  let months = [[year, 8], [year, 9], [year, 10], [year, 11], [year, 12], [year + 1, 1], [year + 1, 2], [year + 1, 3], [year + 1, 4], [year + 1, 5]];
+  if (info?.startDate && info?.endDate) { // the season's own window (calendar-year leagues, odd historical seasons)
+    months = [];
+    const e = new Date(info.endDate);
+    for (let d = new Date(info.startDate), cur = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)); cur <= e; cur.setUTCMonth(cur.getUTCMonth() + 1)) months.push([cur.getUTCFullYear(), cur.getUTCMonth() + 1]);
+  } else if (L?.yearModel === 'calendar') months = Array.from({ length: 12 }, (_, i) => [year, i + 1]);
+  for (const [y, m] of months) {
     const from = `${y}${pad(m)}01`;
     if (from > today) break;
     out.push([from, `${y}${pad(m)}${pad(new Date(y, m, 0).getDate())}`]);
@@ -272,21 +377,27 @@ export async function loadSeason({ league = DEFAULT_LEAGUE, season = null, onPro
   if (useFixtures) {
     const r = await readFixtureSeason(league, season);
     onProgress(r.payloads.length, r.payloads.length);
-    return { payloads: r.payloads, calendar: r.calendar, source: 'fixtures', errors: [], year: r.year, league };
+    const extra = isTournamentLeague(getLeague(league)) ? await tournamentExtras(league, r.year) : {};
+    return { payloads: r.payloads, calendar: r.calendar, source: 'fixtures', errors: [], year: r.year, league, ...extra };
   }
 
-  const cur = currentSeasonYear();
+  const cur = curOf(league);
   const year = season ?? cur;
   const today = ymd(new Date());
+  const L = getLeague(league);
+  const extra = isTournamentLeague(L) ? await tournamentExtras(league, year, { force }) : {};
 
   let boot = null;
   let calendar = [];
   if (year === cur) {
     boot = await fetchScoreboard(league, today, { force });
     calendar = boot?.leagues?.[0]?.calendar ?? [];
+  } else if (isTournamentLeague(L)) {
+    calendar = await sampleCalendar(league, extra.seasonInfo);
+    if (!calendar.length && !extra.seasonInfo) throw new Error(`ESPN has no data for the ${labelOf(league, year)} season.`);
   } else {
     const probe = await probeSeason(league, year);
-    if (!probe.ok) throw new Error(probe.error ? `Couldn’t reach ESPN for the ${seasonLabel(year)} season (${probe.error}).` : `ESPN has no data for the ${seasonLabel(year)} season.`);
+    if (!probe.ok) throw new Error(probe.error ? `Couldn’t reach ESPN for the ${labelOf(league, year)} season (${probe.error}).` : `ESPN has no data for the ${labelOf(league, year)} season.`);
     calendar = probe.calendar ?? [];
   }
 
@@ -307,7 +418,7 @@ export async function loadSeason({ league = DEFAULT_LEAGUE, season = null, onPro
     payloads = results.filter((r) => r.ok).map((r) => r.value);
   } else {
     // No calendar in the payload: ask month by month instead.
-    const windows = monthWindows(year, today);
+    const windows = monthWindows(year, today, L, extra.seasonInfo);
     let done = 0;
     onProgress(0, windows.length);
     const results = await pool(windows, 4, async ([from, to]) => {
@@ -319,5 +430,5 @@ export async function loadSeason({ league = DEFAULT_LEAGUE, season = null, onPro
     payloads = results.filter((r) => r.ok).map((r) => r.value);
   }
   if (!payloads.length) throw errors[0] ?? new Error('No data returned from ESPN');
-  return { payloads, calendar, source: 'live', errors, year, league };
+  return { payloads, calendar, source: 'live', errors, year, league, ...extra };
 }

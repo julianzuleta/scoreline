@@ -2,6 +2,8 @@
 // It is NOT a browser: no layout, no CSS, no painting. It exists so we can check that every view
 // builds on realistic data without throwing, that charts/tables are wired, and that handlers run.
 
+import { readFileSync } from 'node:fs';
+
 export class FakeNode {
   constructor() { this.childNodes = []; this.parentNode = null; }
   get isConnected() { let n = this; while (n) { if (n === document.body || n === document.documentElement) return true; n = n.parentNode; } return false; }
@@ -109,9 +111,24 @@ root.dataset.theme = 'dark';
 const body = new FakeElement('body');
 root.append(body);
 // mount points the app expects
-for (const id of ['view', 'scope-root', 'banner-root', 'drawer-root', 'palette-root', 'nav', 'status', 'brand-season', 'progress', 'refresh', 'theme', 'open-palette', 'kbd-hint']) {
+// The attributes (data-i18n*, aria-label, lang buttons) are read from the real index.html, so the shell markup is exercised too.
+const shellTags = [...(readFileSync(new URL('../index.html', import.meta.url), 'utf8').split('<body>')[1] ?? '').matchAll(/<(\w+)((?:\s[^>]*)?)>([^<]*)/g)]
+  .map(([, tag, attrs, text]) => ({ tag, text: text.trim(), attrs: [...attrs.matchAll(/([\w-]+)="([^"]*)"/g)].map((m) => [m[1], m[2]]) }));
+const withAttrs = (el, attrs) => { for (const [k, v] of attrs) if (k !== 'class' && k !== 'id') el.setAttribute(k, v); return el; };
+for (const id of ['view', 'scope-root', 'banner-root', 'drawer-root', 'palette-root', 'nav', 'status', 'brand-season', 'progress', 'refresh', 'theme', 'open-palette', 'kbd-hint', 'lang-toggle']) {
+  const src = shellTags.find((t) => t.attrs.some(([k, v]) => k === 'id' && v === id));
   const el = new FakeElement('div'); el.setAttribute('id', id); body.append(el);
+  if (src) { withAttrs(el, src.attrs); if (src.attrs.some(([k]) => k === 'data-i18n') && src.text) el.textContent = src.text; }
   if (id === 'progress') el.append(new FakeElement('i'));
+  if (id === 'lang-toggle') {
+    for (const b of shellTags.filter((x) => x.tag === 'button' && x.attrs.some(([k]) => k === 'data-lang'))) {
+      const btn = withAttrs(new FakeElement('button'), b.attrs); btn.append(b.text); el.append(btn);
+    }
+  }
+}
+// static text that has no id but is marked for translation (footer, the Search label…)
+for (const t of shellTags.filter((x) => x.attrs.some(([k]) => k === 'data-i18n') && !x.attrs.some(([k]) => k === 'id'))) {
+  const el = withAttrs(new FakeElement(t.tag), t.attrs); el.append(t.text); body.append(el);
 }
 
 const DARK = { '--font': 'Inter, system-ui, sans-serif', '--plane': '#0d0d0d', '--surface-1': '#1a1a19', '--surface-2': '#232321', '--surface-3': '#2c2c2a', '--text-1': '#f0efec', '--text-2': '#c3c2b7', '--text-3': '#898781', '--grid': '#2c2c2a', '--axis': '#383835', '--border': 'rgba(255,255,255,.09)', '--s1': '#3987e5', '--s2': '#d95926', '--s3': '#199e70', '--s4': '#c98500', '--s5': '#d55181', '--s6': '#008300', '--s7': '#9085e9', '--s8': '#e66767', '--seq-100': '#cde2fb', '--seq-250': '#86b6ef', '--seq-400': '#3987e5', '--seq-550': '#1c5cab', '--seq-700': '#0d366b', '--div-neg': '#e66767', '--div-mid': '#383835', '--div-pos': '#3987e5', '--good': '#0ca30c', '--warning': '#fab219', '--critical': '#d03b3b' };

@@ -141,8 +141,28 @@ export function normalizeEvent(ev) {
     headline: comp.headlines?.[0]?.shortLinkText ?? null,
     recap: comp.headlines?.[0]?.description ?? null,
     link: ev.links?.find((l) => l.rel?.includes('summary'))?.href ?? null,
+    stageSlug: ev.season?.slug ?? null, // which stage of the season (e.g. "clausura---round-of-16"); used by leagues made of tournaments
     teamsRaw: [homeC.team, awayC.team],
   };
+}
+
+/**
+ * Number matches by each club's n-th game *within a group* (e.g. a tournament), overwriting buildDataset's season-wide numbering.
+ * Matches for which `counts(m)` is false (knockouts) get `matchweek = null` and don't advance anyone's count.
+ * `matches` must already be in kick-off order.
+ */
+export function numberMatchweeks(matches, groupOf, counts = () => true) {
+  const played = new Map();
+  for (const m of matches) {
+    if (!counts(m)) { m.matchweek = null; continue; }
+    if (!m.completed) continue;
+    const g = groupOf(m);
+    const kh = `${g}|${m.home.id}`, ka = `${g}|${m.away.id}`;
+    m.homeNo = (played.get(kh) ?? 0) + 1;
+    m.awayNo = (played.get(ka) ?? 0) + 1;
+    played.set(kh, m.homeNo); played.set(ka, m.awayNo);
+    m.matchweek = Math.max(m.homeNo, m.awayNo);
+  }
 }
 
 /**

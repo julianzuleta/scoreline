@@ -1,5 +1,6 @@
 // Sortable / searchable / paginated table.
 import { h } from '../ui.js';
+import { t } from '../i18n.js';
 
 /**
  * @param {object} o
@@ -15,7 +16,7 @@ import { h } from '../ui.js';
  * @param {any=} o.tools extra nodes placed beside the search box
  * @param {any=} o.foot footer node
  */
-export function dataTable({ columns, rows, sort = null, dir = 'desc', search = null, pageSize = 0, onRowClick, rowAttrs, maxHeight, tools, foot, emptyText = 'No matching rows.' }) {
+export function dataTable({ columns, rows, sort = null, dir = 'desc', search = null, pageSize = 0, onRowClick, rowAttrs, maxHeight, tools, foot, emptyText = t('No matching rows.') }) {
   let sortKey = sort;
   let sortDir = dir;
   let q = '';
@@ -32,7 +33,7 @@ export function dataTable({ columns, rows, sort = null, dir = 'desc', search = n
   wrap.append(table);
 
   const input = search
-    ? h('input', { class: 'search', type: 'search', placeholder: 'Search…', 'aria-label': 'Search table', onInput: (e) => { q = e.target.value.trim().toLowerCase(); shown = pageSize || Infinity; paint(); } })
+    ? h('input', { class: 'search', type: 'search', placeholder: t('Search…'), 'aria-label': t('Search table'), onInput: (e) => { q = e.target.value.trim().toLowerCase(); shown = pageSize || Infinity; paint(); } })
     : null;
   if (input || tools) root.append(h('div', { class: 'tbl-tools' }, input, tools));
   root.append(wrap, more);
@@ -92,8 +93,8 @@ export function dataTable({ columns, rows, sort = null, dir = 'desc', search = n
     more.replaceChildren();
     more.hidden = !(pageSize && list.length > 0);
     if (pageSize && list.length) {
-      more.append(h('span', null, `Showing ${Math.min(shown, list.length)} of ${list.length}`));
-      if (list.length > shown) more.append(h('button', { class: 'btn', type: 'button', onClick: () => { shown += pageSize; paint(); } }, 'Show more'));
+      more.append(h('span', null, t('Showing {shown} of {total}', { shown: Math.min(shown, list.length), total: list.length })));
+      if (list.length > shown) more.append(h('button', { class: 'btn', type: 'button', onClick: () => { shown += pageSize; paint(); } }, t('Show more')));
     }
   }
 

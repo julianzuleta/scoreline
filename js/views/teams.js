@@ -1,5 +1,6 @@
 // Teams grid: one card per club, ordered by league position, with a points sparkline.
 import { h, fmt, crest, formPills, pageHead, segmented, accent, ordinal } from '../ui.js';
+import { t, groupLabel } from '../i18n.js';
 import { S } from '../state.js';
 import { href, setQuery } from '../router.js';
 import { tokens } from '../charts.js';
@@ -10,13 +11,14 @@ function loadCss(name) {
   document.head.append(h('link', { rel: 'stylesheet', href: `css/views/${name}.css`, 'data-view': name }));
 }
 
-const SORTS = {
-  rank: { label: 'Rank', cmp: (a, b) => a.rank - b.rank },
-  name: { label: 'Name', cmp: (a, b) => a.tm.short.localeCompare(b.tm.short) }, // sort by the label shown on the card
-  points: { label: 'Points', cmp: (a, b) => b.Pts - a.Pts || a.name.localeCompare(b.name) },
-  gd: { label: 'Goal difference', cmp: (a, b) => b.GD - a.GD || b.Pts - a.Pts },
-  goals: { label: 'Goals', cmp: (a, b) => b.GF - a.GF || b.Pts - a.Pts },
-};
+// built per render so the labels follow the active language
+const sorts = () => ({
+  rank: { label: t('Rank'), cmp: (a, b) => a.rank - b.rank },
+  name: { label: t('Name'), cmp: (a, b) => a.tm.short.localeCompare(b.tm.short) }, // sort by the label shown on the card
+  points: { label: t('Points'), cmp: (a, b) => b.Pts - a.Pts || a.name.localeCompare(b.name) },
+  gd: { label: t('Goal difference'), cmp: (a, b) => b.GD - a.GD || b.Pts - a.Pts },
+  goals: { label: t('Goals'), cmp: (a, b) => b.GF - a.GF || b.Pts - a.Pts },
+});
 
 /** Inline-SVG sparkline of cumulative points: whole run in the de-emphasis ink, latest game in the accent. */
 function spark(points, maxY, color, label) {
@@ -38,12 +40,13 @@ function spark(points, maxY, color, label) {
 
 export default async function render(ctx) {
   loadCss('team');
-  const t = tokens();
+  const SORTS = sorts();
+  const th = tokens();
   const rows = S.table;
   const maxPts = Math.max(1, ...rows.map((r) => r.Pts));
   const items = rows.map((r) => {
     const tm = S.teams.get(r.teamId);
-    return { ...r, tm, cum: cumulative(S.games.get(r.teamId) ?? [], (g) => g.pts), color: accent(tm, t.surface) };
+    return { ...r, tm, cum: cumulative(S.games.get(r.teamId) ?? [], (g) => g.pts), color: accent(tm, th.surface) };
   });
 
   let sort = SORTS[ctx.query.sort] ? ctx.query.sort : 'rank';
@@ -52,14 +55,14 @@ export default async function render(ctx) {
   const card = (r) => {
     const { tm } = r;
     const color = r.color ?? 'var(--s1)';
-    return h('a', { class: 'card team-card col-3', href: href.team(r.teamId), style: r.color ? `--accent:${r.color}` : undefined, 'aria-label': `${tm.name}, ${ordinal(r.rank)}, ${r.Pts} points` },
-      h('span', { class: 'rank' }, `#${r.rank}`),
+    return h('a', { class: 'card team-card col-3', href: href.team(r.teamId), style: r.color ? `--accent:${r.color}` : undefined, 'aria-label': t('{name}, {rank}, {pts} points', { name: tm.name, rank: ordinal(r.rank), pts: r.Pts }) },
+      h('span', { class: 'rank' }, `#${r.rank}${r.group ? ` · ${groupLabel(r.group, S.league.slug)}` : ''}`),
       h('div', { class: 'top' }, crest(tm, 's48'),
-        h('div', { class: 'name-row' }, h('h3', null, tm.short), h('div', { class: 'meta' }, `${r.W}W ${r.D}D ${r.L}L · ${r.P} played`))),
+        h('div', { class: 'name-row' }, h('h3', null, tm.short), h('div', { class: 'meta' }, t('{w}W {d}D {l}L · {p} played', { w: r.W, d: r.D, l: r.L, p: r.P })))),
       h('div', { class: 'stats' },
-        stat(r.Pts, 'Pts'), stat(fmt.signed(r.GD), 'GD'), stat(r.GF, 'GF'), stat(r.GA, 'GA')),
+        stat(r.Pts, 'Pts'), stat(fmt.signed(r.GD), t('GD')), stat(r.GF, 'GF'), stat(r.GA, t('GA'))),
       formPills(r.form),
-      spark(r.cum, maxPts, color, `Points after each game: ${r.cum.join(', ') || 'none yet'}`));
+      spark(r.cum, maxPts, color, t('Points after each game: {list}', { list: r.cum.join(', ') || t('none yet') })));
   };
   const stat = (v, l) => h('div', null, h('b', { class: 'num' }, v), h('small', null, l));
 
@@ -67,12 +70,12 @@ export default async function render(ctx) {
   paint();
 
   const filters = h('div', { class: 'filters' },
-    h('span', { class: 'muted', style: { fontSize: '12.5px', fontWeight: 500 } }, 'Sort by'),
-    segmented(Object.entries(SORTS).map(([value, s]) => ({ value, label: s.label })), sort, (v) => { sort = v; setQuery({ sort: v === 'rank' ? null : v }); paint(); }, { label: 'Sort clubs' }),
+    h('span', { class: 'muted', style: { fontSize: '12.5px', fontWeight: 500 } }, t('Sort by')),
+    segmented(Object.entries(SORTS).map(([value, s]) => ({ value, label: s.label })), sort, (v) => { sort = v; setQuery({ sort: v === 'rank' ? null : v }); paint(); }, { label: t('Sort clubs') }),
     h('span', { class: 'spacer' }),
-    h('a', { class: 'btn', href: href.compare() }, 'Compare two clubs →'));
+    h('a', { class: 'btn', href: href.compare() }, t('Compare two clubs →')));
 
-  return h('div', { class: 'page', dataset: { title: 'Teams' } },
-    pageHead({ eyebrow: 'Clubs', title: `All ${items.length} clubs`, sub: 'Every club’s season at a glance. Open one for its full game-by-game breakdown, splits, trends and squad.' }),
+  return h('div', { class: 'page', dataset: { title: t('Teams') } },
+    pageHead({ eyebrow: t('Clubs'), title: t('All {n} clubs', { n: items.length }), sub: t('Every club’s season at a glance. Open one for its full game-by-game breakdown, splits, trends and squad.') }),
     filters, grid);
 }

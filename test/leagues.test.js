@@ -5,8 +5,8 @@ import { standings } from '../js/stats.js';
 import { readScope, writeScope } from '../js/scope.js';
 
 /* ── registry ── */
-test('five leagues, England is the default, slugs are ESPN-style', () => {
-  assert.deepEqual(Object.keys(LEAGUES), ['eng.1', 'esp.1', 'ger.1', 'ita.1', 'fra.1']);
+test('six leagues, England is the default, slugs are ESPN-style', () => {
+  assert.deepEqual(Object.keys(LEAGUES), ['eng.1', 'esp.1', 'ger.1', 'ita.1', 'fra.1', 'arg.1']);
   assert.equal(DEFAULT_LEAGUE, 'eng.1');
   for (const l of leagueList) assert.match(l.slug, /^[a-z]{3}\.1$/);
   assert.equal(getLeague('nope').slug, 'eng.1');
@@ -16,8 +16,10 @@ test('five leagues, England is the default, slugs are ESPN-style', () => {
 test('every league’s table bands fit inside its clubs', () => {
   for (const l of leagueList) {
     const z = l.zones;
-    assert.ok(z.top + z.europe + z.playoff + z.rel < l.clubs, `${l.name}: bands overlap`);
-    assert.ok(z.rel >= 2 && z.top >= 3, `${l.name}: implausible bands`);
+    const perZone = l.format === 'tournaments' ? l.clubs / (l.groups ?? 1) : l.clubs; // Argentina's bands apply per zone
+    assert.ok(z.top + z.europe + z.playoff + z.rel < perZone, `${l.name}: bands overlap`);
+    if (l.format !== 'tournaments') assert.ok(z.rel >= 2 && z.top >= 3, `${l.name}: implausible bands`);
+    else assert.ok(z.top >= 1 && z.rel === 0, `${l.name}: a tournament league has no relegation in a single tournament`);
   }
 });
 

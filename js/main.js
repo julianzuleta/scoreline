@@ -1,14 +1,15 @@
 // App shell: data loading, routing, theme, command palette, status + errors.
 import { loadSeason, discoverSeasons, useFixtures } from './api.js';
-import { LEAGUES, DEFAULT_LEAGUE, leagueList } from './leagues.js';
-import { S, setDataset, applyScope, addSeason, team, finished, isCurrentSeason, seasonTitle } from './state.js';
-import { readScope, writeScope, currentSeasonYear, seasonLabel, parseRange } from './scope.js';
+import { LEAGUES, DEFAULT_LEAGUE, leagueList, currentSeasonFor, seasonLabelFor } from './leagues.js';
+import { S, setDataset, setTournament, applyScope, addSeason, team, finished, isCurrentSeason, seasonTitle, tournamentName, leaguePhaseMatches } from './state.js';
+import { readScope, writeScope, parseRange } from './scope.js';
 import { mountScopebar, setDiscovering } from './components/scopebar.js';
 import { parseHash, openMatch } from './router.js';
 import { seedPins, usePinScope } from './pins.js';
 import { disposeCharts } from './charts.js';
 import { syncDrawer } from './components/drawer.js';
 import { h, crest, fmt, skeletonPage, pageHead } from './ui.js';
+import { t, tn, initLang, setLang, getLang, onLang } from './i18n.js';
 
 const ECHARTS_CDN = 'https://cdn.jsdelivr.net/npm/echarts@5.6.0/dist/echarts.min.js';
 const ECHARTS_LOCAL = '.fixtures/echarts.min.js'; // dev fallback (git-ignored)
@@ -31,6 +32,8 @@ let renderToken = 0;
 let loadSeq = 0; // newest load wins; older in-flight loads are ignored when they finish
 let wantedLeague = DEFAULT_LEAGUE;
 let wantedSeason = null; // null = the current season
+let wantedTournament = null; // null = the default (latest started) tournament; only set by an explicit choice
+const curYear = (slug = wantedLeague) => currentSeasonFor(LEAGUES[slug]); // each league has its own idea of "the current season"
 let scopebar = null;
 let discoveryStarted = false;
 
@@ -68,21 +71,29 @@ function setupTheme() {
 
 /* ───────── nav + status + banners ───────── */
 function buildNav() {
-  $('#nav').replaceChildren(...Object.entries(ROUTES).filter(([, r]) => r.nav).map(([k, r]) => h('a', { href: `#/${k}`, 'data-route': k }, r.label)));
+  $('#nav').replaceChildren(...Object.entries(ROUTES).filter(([, r]) => r.nav).map(([k, r]) => h('a', { href: `#/${k}`, 'data-route': k }, t(r.label))));
 }
 function markNav(name) {
   const active = ROUTES[name]?.parent ?? name;
   document.querySelectorAll('#nav a').forEach((a) => (a.getAttribute('data-route') === active ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
 }
 function setStatus(html) { $('#status').replaceChildren(...(typeof html === 'string' ? [document.createTextNode(html)] : html)); }
+/** The top bar gets taller when the menu moves to its own row (or wraps), so anchors need its real height. */
+function trackTopbarHeight() {
+  const bar = document.querySelector('.topbar');
+  if (!bar || typeof ResizeObserver === 'undefined') return;
+  const set = () => document.documentElement.style.setProperty('--topbar-real', `${bar.offsetHeight}px`);
+  new ResizeObserver(set).observe(bar);
+  set();
+}
 function statusReady() {
   const live = S.matches.filter((m) => m.live).length;
   const n = finished().length;
-  const total = S.full.matches.filter((m) => m.completed).length;
+  const total = leaguePhaseMatches().filter((m) => m.completed).length;
   setStatus([
     h('span', { class: `dot${live ? ' live' : ''}` }),
-    h('b', null, `${n}${S.bounds.active ? ` of ${total}` : ''} matches`),
-    ` · ${useFixtures ? 'fixture data' : live ? `${live} live` : isCurrentSeason() ? `updated ${fmt.ago(S.updatedAt)}` : `${S.season.label} season`}`,
+    h('b', null, S.bounds.active ? t('{n} of {total} matches', { n, total }) : tn(n, '{n} match', '{n} matches')),
+    ` · ${S.tournaments.length > 1 && tournamentName() ? `${tournamentName()} · ` : ''}${useFixtures ? t('fixture data') : live ? t('{n} live', { n: live }) : isCurrentSeason() ? t('updated {ago}', { ago: fmt.ago(S.updatedAt) }) : t('{label} season', { label: S.season.label })}`,
   ]);
 }
 function paintBrand() {
@@ -91,7 +102,7 @@ function paintBrand() {
 }
 /** Keep ?season= and ?range= in the address bar (shareable) without touching the hash route. */
 function syncUrl() {
-  const search = writeScope(location.search, { league: S.league.slug, season: S.season?.year ?? wantedSeason, range: S.range, currentYear: currentSeasonYear() });
+  const search = writeScope(location.search, { league: S.league.slug, season: S.season?.year ?? wantedSeason, range: S.range, tournament: wantedTournament, currentYear: curYear(S.league.slug) });
   if (search !== location.search) history.replaceState(null, '', `${location.pathname}${search}${location.hash}`);
 }
 function progress(done, total) {
@@ -99,6 +110,9 @@ function progress(done, total) {
   bar.classList.toggle('on', done < total);
   bar.firstElementChild.style.width = `${total ? (done / total) * 100 : 0}%`;
 }
+let lastBanner = null; // a function that draws the current banner, so it can be redrawn when the language changes
+const showBanner = (draw) => { lastBanner = draw; draw(); };
+const clearBanner = () => { lastBanner = null; banner(null); };
 function banner(kind, title, detail, action) {
   const root = $('#banner-root');
   if (!kind) { root.replaceChildren(); return; }
@@ -112,27 +126,32 @@ async function loadData({ force = false, silent = false, render = true } = {}) {
   const seq = ++loadSeq;
   const btn = $('#refresh');
   btn.classList.add('spin');
-  const label = `${LEAGUES[wantedLeague].name} ${seasonLabel(wantedSeason ?? currentSeasonYear())}`;
+  const label = `${LEAGUES[wantedLeague].name} ${seasonLabelFor(LEAGUES[wantedLeague], wantedSeason ?? curYear())}`;
   if (!silent) {
-    setStatus(`Loading ${label}…`);
+    setStatus(t('Loading {label}…', { label }));
     view.classList.toggle('view-loading', S.matches.length > 0); // keep the previous page visible, just dimmed
   }
   try {
     const res = await loadSeason({
       league: wantedLeague, season: wantedSeason, force,
-      onProgress: (d, t) => { if (seq !== loadSeq) return; progress(d, t); if (!silent) setStatus(`Loading ${label} · ${d}/${t}`); },
+      onProgress: (d, tot) => { if (seq !== loadSeq) return; progress(d, tot); if (!silent) setStatus(t('Loading {label} · {done}/{total}', { label, done: d, total: tot })); },
     });
     if (seq !== loadSeq) return; // superseded by a newer request
     const before = signature();
     const prevYear = S.season?.year;
-    setDataset(res.payloads, { source: res.source, errors: res.errors, calendar: res.calendar, year: res.year, league: res.league });
+    if (res.year !== prevYear || res.league !== S.league.slug) S.tournament = null; // a different season/league starts on its own default tournament…
+    setDataset(res.payloads, { source: res.source, errors: res.errors, calendar: res.calendar, year: res.year, league: res.league, seasonInfo: res.seasonInfo, groups: res.groups });
+    // …unless the user asked for one that exists here. A choice only means something in a season with several tournaments
+    // (a single-tournament season may reuse the same stage id for something else), so it is dropped elsewhere.
+    if (wantedTournament && S.tournaments.length > 1 && S.tournaments.some((t) => t.id === wantedTournament)) setTournament(wantedTournament);
+    else wantedTournament = null;
     usePinScope(S.league.slug);
     addSeason(S.season);
-    wantedSeason = res.year === currentSeasonYear() ? null : res.year;
+    wantedSeason = res.year === curYear(res.league) ? null : res.year;
     seedPins(S.table.map((r) => r.teamId));
-    if (!S.full.matches.length) throw new Error(`ESPN returned no matches for ${S.league.name} ${S.season.label} yet.`);
-    if (res.errors.length) banner('warn', `${res.errors.length} matchday${res.errors.length > 1 ? 's' : ''} failed to load`, 'Standings may be incomplete until they load.', { label: 'Retry', run: () => loadData({ force: true }) });
-    else banner(null);
+    if (!S.full.matches.length) throw new Error(t('ESPN returned no matches for {league} {season} yet.', { league: S.league.name, season: S.season.label }));
+    if (res.errors.length) showBanner(() => banner('warn', tn(res.errors.length, '{n} matchday failed to load', '{n} matchdays failed to load'), t('Standings may be incomplete until they load.'), { label: t('Retry'), run: () => loadData({ force: true }) }));
+    else clearBanner();
     paintBrand();
     syncUrl();
     scopebar?.update();
@@ -143,11 +162,11 @@ async function loadData({ force = false, silent = false, render = true } = {}) {
     if (seq !== loadSeq) return;
     console.error(err);
     progress(1, 1);
-    setStatus(S.full.matches.length ? 'Load failed' : 'Offline');
-    if (S.season) { wantedLeague = S.league.slug; wantedSeason = S.season.year === currentSeasonYear() ? null : S.season.year; } // stay on what we still have
+    setStatus(S.full.matches.length ? t('Load failed') : t('Offline'));
+    if (S.season) { wantedLeague = S.league.slug; wantedSeason = S.season.year === curYear(S.league.slug) ? null : S.season.year; } // stay on what we still have
     scopebar?.update();
-    banner('error', `Couldn’t load ${label}`, `${err.message}${useFixtures ? ' Check the .fixtures/ files.' : ' ESPN’s API may be unreachable or blocking this origin.'}`, { label: 'Try again', run: () => loadData({ force: true }) });
-    if (!S.full.matches.length) view.replaceChildren(h('div', { class: 'page' }, pageHead({ title: 'No data yet', sub: 'Once the data source responds, every match and team stat will appear here.' })));
+    showBanner(() => banner('error', t('Couldn’t load {label}', { label }), `${err.message} ${useFixtures ? t('Check the .fixtures/ files.') : t('ESPN’s API may be unreachable or blocking this origin.')}`, { label: t('Try again'), run: () => loadData({ force: true }) }));
+    if (!S.full.matches.length) view.replaceChildren(h('div', { class: 'page' }, pageHead({ title: t('No data yet'), sub: t('Once the data source responds, every match and team stat will appear here.') })));
   } finally {
     if (seq === loadSeq) { btn.classList.remove('spin'); view.classList.remove('view-loading'); }
   }
@@ -156,7 +175,7 @@ async function loadData({ force = false, silent = false, render = true } = {}) {
 /** Switch season. A month/custom range rarely makes sense in another season, so those reset to the whole season. */
 async function changeSeason(year) {
   if (year === S.season?.year) return;
-  wantedSeason = year === currentSeasonYear() ? null : year;
+  wantedSeason = year === curYear() ? null : year;
   if (!/^(all|\d+d)$/.test(S.range.id)) S.range = parseRange('all');
   await loadData();
 }
@@ -166,12 +185,24 @@ async function changeLeague(slug) {
   if (slug === S.league.slug || !LEAGUES[slug]) return;
   wantedLeague = slug;
   wantedSeason = null;
+  wantedTournament = null;
   S.range = parseRange('all');
   S.seasons = []; // seasons belong to a league
   discoveryStarted = false;
   history.replaceState(null, '', `${location.pathname}${location.search}#/overview`); // a club/match id from the old league means nothing here
   await loadData();
   startDiscoverySoon();
+}
+
+/** Pick a tournament (Apertura / Clausura …) in the loaded season (instant: no network). */
+function changeTournament(id) {
+  wantedTournament = id;
+  setTournament(id);
+  paintBrand();
+  syncUrl();
+  scopebar?.update();
+  statusReady();
+  return renderRoute({ force: true });
 }
 
 /** Change the date range of the loaded season (instant: no network). */
@@ -212,8 +243,10 @@ async function renderRoute({ force = false } = {}) {
     disposeCharts();
     lastViewKey = null;
     view.replaceChildren(h('div', { class: 'page' },
-      pageHead({ eyebrow: seasonTitle(), title: 'No matches in this date range', sub: `${S.bounds.label} doesn’t contain any matches in ${S.season.label}. Pick another range, or show the whole season.` }),
-      h('button', { class: 'btn primary', type: 'button', onClick: () => changeRange(parseRange('all')) }, 'Show the whole season')));
+      pageHead({ eyebrow: seasonTitle(), title: t('No matches in this date range'), sub: S.tournaments.length > 1
+        ? t('{range} doesn’t contain any league-phase matches in the {name}. Pick another range or tournament, or show the whole tournament.', { range: S.bounds.label, name: tournamentName() })
+        : t('{range} doesn’t contain any matches in {season}. Pick another range, or show the whole season.', { range: S.bounds.label, season: S.season.label }) }),
+      h('button', { class: 'btn primary', type: 'button', onClick: () => changeRange(parseRange('all')) }, t('Show the whole season'))));
     syncDrawer(matchId ?? null, { force: true });
     return;
   }
@@ -229,11 +262,11 @@ async function renderRoute({ force = false } = {}) {
       const node = await mod.default(ctx);
       if (token !== renderToken) return;
       view.replaceChildren(node);
-      document.title = `${node.dataset?.title ?? route.label} · Scoreline`;
+      document.title = `${node.dataset?.title ?? t(route.label)} · Scoreline`;
       if (pathChanged) window.scrollTo({ top: 0 });
     } catch (err) {
       console.error(err);
-      view.replaceChildren(h('div', { class: 'page' }, pageHead({ title: 'Something went wrong rendering this page', sub: err.message }), h('a', { class: 'btn', href: '#/overview' }, 'Back to overview')));
+      view.replaceChildren(h('div', { class: 'page' }, pageHead({ title: t('Something went wrong rendering this page'), sub: err.message }), h('a', { class: 'btn', href: '#/overview' }, t('Back to overview'))));
     }
     syncDrawer(matchId ?? null, { force: true });
   } else {
@@ -249,9 +282,9 @@ function setupPalette() {
   let items = [], idx = 0, input, list;
 
   const build = () => {
-    const out = Object.entries(ROUTES).filter(([, r]) => r.nav).map(([k, r]) => ({ kind: 'Page', text: r.label.toLowerCase(), label: r.label, icon: null, run: () => { location.hash = `#/${k}`; } }));
-    for (const l of leagueList) if (l.slug !== S.league.slug) out.push({ kind: 'League', text: `${l.name} ${l.country} switch league`.toLowerCase(), label: `Switch to ${l.name}`, icon: null, run: () => changeLeague(l.slug) });
-    for (const t of S.teams.values()) out.push({ kind: 'Team', text: `${t.name} ${t.short} ${t.abbr}`.toLowerCase(), label: t.name, icon: crest(t, 's20'), run: () => { location.hash = `#/team/${t.id}`; } });
+    const out = Object.entries(ROUTES).filter(([, r]) => r.nav).map(([k, r]) => ({ kind: 'Page', text: t(r.label).toLowerCase(), label: t(r.label), icon: null, run: () => { location.hash = `#/${k}`; } }));
+    for (const l of leagueList) if (l.slug !== S.league.slug) out.push({ kind: 'League', text: `${l.name} ${l.country} ${t('switch league')}`.toLowerCase(), label: t('Switch to {name}', { name: l.name }), icon: null, run: () => changeLeague(l.slug) });
+    for (const tm of S.teams.values()) out.push({ kind: 'Team', text: `${tm.name} ${tm.short} ${tm.abbr}`.toLowerCase(), label: tm.name, icon: crest(tm, 's20'), run: () => { location.hash = `#/team/${tm.id}`; } });
     for (const m of finished().slice().reverse()) {
       const a = team(m.home.id), b = team(m.away.id);
       out.push({ kind: fmt.dateShort(m.ts), text: `${a.name} ${b.name} ${a.short} ${b.short} ${m.home.score}-${m.away.score} ${fmt.dateShort(m.ts)}`.toLowerCase(), label: `${a.short} ${m.home.score}–${m.away.score} ${b.short}`, icon: null, run: () => openMatch(m.id) });
@@ -265,7 +298,7 @@ function setupPalette() {
     idx = 0; paint();
   };
   const paint = () => {
-    list.replaceChildren(...(items.length ? items.map((it, i) => h('li', { role: 'option', 'aria-selected': String(i === idx), onMouseenter: () => { idx = i; mark(); }, onClick: () => choose(i) }, it.icon, h('span', null, it.label), h('span', { class: 'kind' }, it.kind))) : [h('div', { class: 'none' }, 'No results')]));
+    list.replaceChildren(...(items.length ? items.map((it, i) => h('li', { role: 'option', 'aria-selected': String(i === idx), onMouseenter: () => { idx = i; mark(); }, onClick: () => choose(i) }, it.icon, h('span', null, it.label), h('span', { class: 'kind' }, ['Page', 'Team', 'League'].includes(it.kind) ? t(it.kind) : it.kind))) : [h('div', { class: 'none' }, t('No results'))]));
   };
   const mark = () => [...list.children].forEach((li, i) => li.setAttribute('aria-selected', String(i === idx)));
   const choose = (i) => { const it = items[i]; close(); it?.run(); };
@@ -279,9 +312,9 @@ function setupPalette() {
   const open = () => {
     if (root.firstChild || !S.matches.length) return;
     all = build();
-    input = h('input', { type: 'text', placeholder: 'Search teams, matches, pages…', 'aria-label': 'Search', autocomplete: 'off', spellcheck: 'false', onInput: filter });
+    input = h('input', { type: 'text', placeholder: t('Search teams, matches, pages…'), 'aria-label': t('Search'), autocomplete: 'off', spellcheck: 'false', onInput: filter });
     list = h('ul', { role: 'listbox' });
-    root.replaceChildren(h('div', { class: 'scrim', style: { zIndex: 79 }, onClick: close }), h('div', { class: 'palette', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Search' }, input, list));
+    root.replaceChildren(h('div', { class: 'scrim', style: { zIndex: 79 }, onClick: close }), h('div', { class: 'palette', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('Search') }, input, list));
     document.addEventListener('keydown', onKey, true);
     filter(); input.focus();
   };
@@ -292,23 +325,49 @@ function setupPalette() {
   });
 }
 
+/* ───────── language ───────── */
+function setupLang() {
+  const group = $('#lang-toggle');
+  const paintToggle = () => group.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.getAttribute('data-lang') === getLang())));
+  group.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => setLang(b.getAttribute('data-lang'))));
+  paintToggle();
+  onLang(async () => {
+    paintToggle();
+    buildNav();
+    markNav(ROUTES[parseHash().name] ? parseHash().name : 'overview');
+    $('#palette-root').replaceChildren(); // an open command palette is in the old language
+    if (S.full.matches.length) {
+      applyScope(S.range); // recompute labels that were built in the old language (date range, table bands…)
+      paintBrand();
+      scopebar?.update();
+      statusReady();
+    }
+    lastBanner?.(); // (setLang has already re-translated the static HTML in index.html)
+    await renderRoute({ force: true });
+  });
+}
+
 /* ───────── boot ───────── */
 async function init() {
+  await initLang();
   buildNav();
+  trackTopbarHeight();
+  setupLang();
   setupTheme();
   setupPalette();
   view.replaceChildren(skeletonPage());
   const scope = readScope(location.search);
   wantedLeague = scope.league;
-  wantedSeason = scope.season === currentSeasonYear() ? null : scope.season;
+  wantedSeason = scope.season === curYear(scope.league) ? null : scope.season;
+  wantedTournament = scope.tournament;
   usePinScope(wantedLeague);
   S.range = scope.range;
   $('#refresh').addEventListener('click', () => loadData({ force: true }));
   window.addEventListener('hashchange', () => renderRoute());
 
   const [hasCharts] = await Promise.all([ensureECharts(), loadData({ render: false })]);
-  scopebar = mountScopebar($('#scope-root'), { onLeague: changeLeague, onSeason: changeSeason, onRange: changeRange });
-  if (!hasCharts) banner('warn', 'Charts couldn’t load', 'ECharts didn’t load from the CDN, so every chart shows its table view instead.', { label: 'Reload', run: () => location.reload() });
+  scopebar = mountScopebar($('#scope-root'), { onLeague: changeLeague, onSeason: changeSeason, onTournament: changeTournament, onRange: changeRange });
+  if (!hasCharts) showBanner(() => banner('warn', t('Charts couldn’t load'), t('ECharts didn’t load from the CDN, so every chart shows its table view instead.'), { label: t('Reload'), run: () => location.reload() }));
   if (!S.full.matches.length) return;
   await renderRoute({ force: true });
   startDiscoverySoon();
