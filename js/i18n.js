@@ -69,6 +69,20 @@ export function groupLabel(name, leagueSlug) {
   return String(name).replace(/^Group\b/i, leagueSlug === 'arg.1' ? t('Zone') : t('Group'));
 }
 
+/**
+ * A lineup position code as ESPN sends it ("G", "CD-L", "RB", "CM-R", "SUB"…) in the active language ("ARQ", "DFC-I", "LD", "MC-D", "SUP").
+ * Codes are looked up as "position:<code>" in the dictionary, and a trailing -L / -R as "position:-L" / "position:-R".
+ * A code we have no entry for is shown exactly as ESPN sent it (it is data, not UI text, so it is not recorded in `missing`).
+ */
+export function positionLabel(code) {
+  if (lang === 'en' || !dict || !code) return code ?? '';
+  const [base, ...sides] = String(code).split('-');
+  const b = dict[`position:${base}`];
+  const tails = sides.map((x) => dict[`position:-${x}`]);
+  if (b === undefined || tails.some((x) => x === undefined)) return String(code);
+  return [b, ...tails].join('-');
+}
+
 /** Which language to start in: ?lang= wins, then the saved choice, then the browser's preference. */
 export function detectLang(search = (typeof location !== 'undefined' ? location.search : ''), saved = readSaved(), languages = (typeof navigator !== 'undefined' ? navigator.languages ?? [navigator.language] : [])) {
   const q = new URLSearchParams(search).get('lang');

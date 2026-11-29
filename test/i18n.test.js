@@ -9,7 +9,7 @@ import { COVERAGE, RANGE_PRESETS } from '../js/scope.js';
 import { STREAKS, RADAR_METRICS } from '../js/stats.js';
 import { LEAGUES } from '../js/leagues.js';
 import es from '../js/i18n/es/index.js';
-import { t, tn, ordinal, fmtNum, locale, detectLang, initLang, setLang, onLang, getLang, stageLabel, groupLabel, missing, LANGS } from '../js/i18n.js';
+import { t, tn, ordinal, fmtNum, locale, detectLang, initLang, setLang, onLang, getLang, stageLabel, groupLabel, positionLabel, missing, LANGS } from '../js/i18n.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -147,4 +147,20 @@ test('a language whose dictionary fails to load leaves the app usable in the cur
   // … and initLang never throws, whatever it is given (a bad code falls back to English)
   assert.equal(await initLang('fr'), 'en');
   assert.equal(t('Show more'), 'Show more');
+});
+
+test('lineup positions: ESPN codes become Spanish abbreviations, sides included, unknown codes pass through', async () => {
+  await initLang('en');
+  assert.equal(positionLabel('CD-L'), 'CD-L', 'English shows ESPN’s code untouched');
+  assert.equal(positionLabel(undefined), '');
+  await initLang('es');
+  missing.clear();
+  const want = { G: 'ARQ', RB: 'LD', LB: 'LI', 'CD-R': 'DFC-D', 'CD-L': 'DFC-I', CD: 'DFC', DM: 'MCD', CM: 'MC', 'CM-L': 'MC-I', 'CM-R': 'MC-D', AM: 'MO', 'AM-R': 'MO-D', LM: 'MI', RM: 'MD', LW: 'EI', RW: 'ED', CF: 'DC', 'CF-L': 'DC-I', F: 'DEL', SW: 'LIB', LWB: 'CAI', RWB: 'CAD', SUB: 'SUP' };
+  for (const [code, es] of Object.entries(want)) assert.equal(positionLabel(code), es, code);
+  assert.equal(positionLabel('XYZ'), 'XYZ', 'a code we have no entry for is shown as ESPN sent it');
+  assert.equal(positionLabel('CD-X'), 'CD-X', 'an unknown side suffix keeps the whole code rather than half-translating it');
+  assert.equal(positionLabel(undefined), '');
+  assert.equal(positionLabel(''), '');
+  assert.equal(missing.size, 0, 'position codes are data: unknown ones are not recorded as missing UI strings');
+  await initLang('en');
 });

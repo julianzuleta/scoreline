@@ -1,7 +1,7 @@
 // Match drawer: opens on top of any view via  ?m=<eventId>.
 // Renders instantly from scoreboard data; lineups/referee/extra stats are fetched lazily from `summary`.
 import { h, crest, teamLink, fmt, statBars } from '../ui.js';
-import { t, tn, stageLabel } from '../i18n.js';
+import { t, tn, stageLabel, positionLabel } from '../i18n.js';
 import { S, match, team } from '../state.js';
 import { closeMatch } from '../router.js';
 import { fetchSummary } from '../api.js';
@@ -204,9 +204,9 @@ function renderDetails(m, s) {
     const col = (r, club) => !r ? h('div') : h('div', null,
       h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px', fontWeight: 650 } }, crest(club, 's20'), club.short, r.formation && h('span', { class: 'badge' }, r.formation)),
       h('ul', null,
-        r.players.filter((p) => p.starter).map((p) => h('li', null, h('span', { class: 'jersey' }, p.jersey ?? ''), p.name, p.off && h('span', { class: 'muted', title: t('Substituted off') }, ' ↓'), h('span', { class: 'pos' }, p.pos ?? ''))),
+        r.players.filter((p) => p.starter).map((p) => h('li', null, h('span', { class: 'jersey' }, p.jersey ?? ''), p.name, p.off && h('span', { class: 'muted', title: t('Substituted off') }, ' ↓'), h('span', { class: 'pos' }, positionLabel(p.pos)))),
         r.players.some((p) => !p.starter) && h('li', { style: { color: 'var(--text-3)', fontSize: '12px', borderBottom: 0, paddingTop: '10px' } }, t('Substitutes')),
-        r.players.filter((p) => !p.starter).map((p) => h('li', null, h('span', { class: 'jersey' }, p.jersey ?? ''), p.name, p.on && h('span', { class: 'muted', title: t('Came on') }, ' ↑'), h('span', { class: 'pos' }, p.pos ?? '')))));
+        r.players.filter((p) => !p.starter).map((p) => h('li', null, h('span', { class: 'jersey' }, p.jersey ?? ''), p.name, p.on && h('span', { class: 'muted', title: t('Came on') }, ' ↑'), h('span', { class: 'pos' }, positionLabel(p.pos))))));
     out.push(h('section', { class: 'card card-body pad' }, h('h3', { style: { fontSize: '15px', marginBottom: '14px' } }, t('Lineups')), h('div', { class: 'lineup' }, col(home, team(m.home.id)), col(away, team(m.away.id)))));
   }
   if (!out.length) out.push(h('section', { class: 'card card-body pad muted' }, t('No lineups or extra stats were published for this match.')));

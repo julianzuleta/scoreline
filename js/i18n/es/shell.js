@@ -75,6 +75,12 @@ export default {
   'Lineups and extra stats aren’t available for this match right now.': 'Las alineaciones y estadísticas adicionales no están disponibles para este partido por ahora.',
   'More stats': 'Más estadísticas', 'Lineups': 'Alineaciones', 'Substitutes': 'Suplentes', 'Substituted off': 'Salió', 'Came on': 'Ingresó',
   'No lineups or extra stats were published for this match.': 'No se publicaron alineaciones ni estadísticas adicionales para este partido.',
+  // lineup positions (ESPN's codes → Spanish abbreviations; see positionLabel in i18n.js). A trailing -L / -R becomes -I / -D.
+  'position:G': 'ARQ', 'position:D': 'DEF', 'position:M': 'MED', 'position:F': 'DEL',
+  'position:CD': 'DFC', 'position:SW': 'LIB', 'position:LB': 'LI', 'position:RB': 'LD', 'position:LWB': 'CAI', 'position:RWB': 'CAD',
+  'position:DM': 'MCD', 'position:CM': 'MC', 'position:AM': 'MO', 'position:LM': 'MI', 'position:RM': 'MD',
+  'position:LW': 'EI', 'position:RW': 'ED', 'position:LF': 'DI', 'position:RF': 'DD', 'position:CF': 'DC', 'position:SS': 'SD', 'position:SUB': 'SUP',
+  'position:-L': 'I', 'position:-R': 'D',
   // ESPN stat names shown in the drawer's "More stats"
   'Passes': 'Pases', 'Accurate passes': 'Pases precisos', 'Pass accuracy': 'Precisión de pases', 'Tackles': 'Entradas', 'Tackles won': 'Entradas ganadas',
   'Interceptions': 'Intercepciones', 'Saves': 'Atajadas', 'Offsides': 'Fuera de juego', 'Blocked shots': 'Tiros bloqueados', 'Clearances': 'Despejes',

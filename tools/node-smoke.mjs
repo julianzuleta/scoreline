@@ -75,13 +75,37 @@ else {
   dir = `.fixtures/demo/${league}/${year}/`;
   names = read(`${dir}index.json`);
 }
+/** A made-up ESPN `summary` for one demo match: referee, capacity, a few team stats and two full lineups (positions as ESPN codes them). */
+const LINEUP_CODES = ['G', 'RB', 'CD-R', 'CD-L', 'LB', 'DM', 'CM-R', 'CM-L', 'RW', 'CF', 'LW'];
+const BENCH_CODES = ['SUB', 'SUB', 'SUB'];
+function synthSummary(id) {
+  const m = [...S.full.matches, ...(S.playoffs ?? [])].find((x) => String(x.id) === String(id));
+  if (!m) return null;
+  const H = S.teams.get(m.home.id) ?? m.home, A = S.teams.get(m.away.id) ?? m.away;
+  const side = (tm, homeAway) => ({ homeAway, team: { id: tm.id } });
+  const roster = (tm, homeAway) => ({
+    ...side(tm, homeAway), formation: '4-3-3',
+    roster: [...LINEUP_CODES, ...BENCH_CODES].map((code, i) => ({ athlete: { displayName: `${tm.abbr ?? 'T'} Player ${i + 1}` }, jersey: String(i + 1), position: { abbreviation: code }, starter: i < LINEUP_CODES.length, subbedOut: i === 9, subbedIn: i === 12 })),
+  });
+  const stats = (n) => [{ name: 'totalPasses', displayValue: String(400 + n), label: 'Passes' }, { name: 'saves', displayValue: String(n), label: 'Saves' }, { name: 'interceptions', displayValue: String(8 + n), label: 'Interceptions' }];
+  return {
+    gameInfo: { officials: [{ displayName: 'Test Referee' }], venue: { capacity: 40000 } },
+    boxscore: { teams: [{ ...side(H, 'home'), statistics: stats(3) }, { ...side(A, 'away'), statistics: stats(5) }] },
+    rosters: [roster(H, 'home'), roster(A, 'away')],
+  };
+}
 S.range = parseRange(opt('range', 'all'));
 if (real) setDataset(names.map((n) => read(dir + n)), { source: 'fixtures', year, league });
 else {
   // load through the real loader (api.js), served from the fixture files, so tournaments and zones arrive exactly as in the app
   globalThis.fetch = async (url) => {
     try { const body = read(String(url)); return { ok: true, status: 200, statusText: 'OK', json: async () => body }; }
-    catch { return { ok: false, status: 404, statusText: 'Not Found', json: async () => ({}) }; }
+    catch {
+      const sm = /summary-(\d+)\.json$/.exec(String(url)); // the demo seasons have no per-match summaries: serve a synthetic ESPN one so the drawer's lineups are exercised
+      const body = sm && synthSummary(sm[1]);
+      if (body) return { ok: true, status: 200, statusText: 'OK', json: async () => body };
+      return { ok: false, status: 404, statusText: 'Not Found', json: async () => ({}) };
+    }
   };
   const { loadSeason } = await imp('js/api.js');
   const res = await loadSeason({ league, season: year });
@@ -171,12 +195,23 @@ if (!S.matches.length) {
     const done = S.matches.filter((x) => x.completed);
     const m = done.filter((x) => x.events.length).at(-1) ?? done.at(-1);
     syncDrawer(m.id);
-    await tick();
+    await tick(); await tick(); await tick(); // the lineups load lazily
     const drawer = dom.document.getElementById('drawer-root');
     log(`  drawer children=${drawer.childNodes.length} · cards=${drawer.querySelectorAll('.card').length} · statbars=${drawer.querySelectorAll('.statbar').length} · timeline rows=${drawer.querySelectorAll('.tl-row').length}`);
     for (const i of window.__chartIssues) fail('drawer', `chart "${i.title.split('.')[0]}": ${i.issues.join('; ')}`);
     const bad = drawer.textContent.match(/\b(NaN|undefined|Infinity)\b|\bnull\b|\[object Object\]/g);
     if (bad) fail('drawer', `stray text: ${[...new Set(bad)].join(', ')}`);
+    // lineups: both sides, 11 starters + 3 subs each, with position codes in the active language
+    const shown = drawer.querySelectorAll('.pos').map((e) => e.textContent);
+    const codes = [...LINEUP_CODES, ...BENCH_CODES, ...LINEUP_CODES, ...BENCH_CODES];
+    log(`  lineups: ${drawer.querySelectorAll('.lineup').length} · positions shown: ${shown.slice(0, 12).join(' ')}…`);
+    if (shown.length !== codes.length) fail('drawer', `expected ${codes.length} lineup positions, got ${shown.length} (did the synthetic summary load?)`);
+    else if (shown.some((p, i) => p !== i18n.positionLabel(codes[i]))) fail('drawer', `lineup positions differ from positionLabel(): ${shown.join(' ')}`);
+    if (lang !== 'en' && shown.some((p, i) => p === codes[i])) fail('drawer', `position codes left in English on the ${lang} page: ${[...new Set(shown.filter((p, i) => p === codes[i]))].join(' ')}`);
+    if (lang !== 'en') {
+      const leaks = englishLeaks(drawer.querySelectorAll('.lineup, .statbars').map((e) => e.textContent).join(' · '));
+      if (leaks.length) fail('drawer', `English left in the lineups / stats on the ${lang} page: ${leaks.join(' | ')}`);
+    }
     syncDrawer(null);
     if (drawer.childNodes.length) fail('drawer', 'did not close');
   } catch (e) { fail('drawer', `threw: ${short(e, 4)}`); }

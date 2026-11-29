@@ -125,11 +125,12 @@ for (const [mod, entries] of Object.entries(MODULES)) {
   }
 }
 // suspicious entries
+const DATA_KEY = /^position:/; // looked up by positionLabel() from ESPN's codes, so no t('…') call names them
 const SAME_OK = /^(?:[^a-zA-Z]*|[A-Z0-9][A-Z0-9.+/ -]{0,6}|[A-ZÁÉÍÓÚ][\wÁÉÍÓÚáéíóúñ'’.]*(?: [A-Z][\w'’.]*){0,2}|\{[\w]+\}|.{1,3})$/; // numbers, abbreviations, one-to-three-word proper names
 for (const [k, v] of Object.entries(dict)) {
   if (typeof v !== 'string' || !v.trim()) errors.push(`empty        ${JSON.stringify(k)}`);
   else if (v === k && !SAME_OK.test(k)) warnings.push(`identical    ${JSON.stringify(k)}`);
-  if (only.length === 0 && !used.has(k)) warnings.push(`unused       ${JSON.stringify(k)}`);
+  if (only.length === 0 && !used.has(k) && !DATA_KEY.test(k)) warnings.push(`unused       ${JSON.stringify(k)}`);
 }
 
 console.log(`scanned ${files.length} file${files.length === 1 ? '' : 's'} · ${used.size} distinct keys · dictionary has ${Object.keys(dict).length} entries`);
