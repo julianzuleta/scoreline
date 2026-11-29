@@ -331,7 +331,7 @@ function setupPalette() {
     idx = 0; paint();
   };
   const paint = () => {
-    list.replaceChildren(...(items.length ? items.map((it, i) => h('li', { role: 'option', 'aria-selected': String(i === idx), onMouseenter: () => { idx = i; mark(); }, onClick: () => choose(i) }, it.icon, h('span', null, it.label), h('span', { class: 'kind' }, ['Page', 'Team', 'League'].includes(it.kind) ? t(it.kind) : it.kind))) : [h('div', { class: 'none' }, t('No results'))]));
+    list.replaceChildren(...(items.length ? items.map((it, i) => h('li', { role: 'option', 'aria-selected': String(i === idx), onMouseenter: () => { idx = i; mark(); }, onClick: () => choose(i) }, it.icon, h('span', { class: 'lbl' }, it.label), h('span', { class: 'kind' }, ['Page', 'Team', 'League'].includes(it.kind) ? t(it.kind) : it.kind))) : [h('div', { class: 'none' }, t('No results'))]));
   };
   const mark = () => [...list.children].forEach((li, i) => li.setAttribute('aria-selected', String(i === idx)));
   const choose = (i) => { const it = items[i]; close(); it?.run(); };

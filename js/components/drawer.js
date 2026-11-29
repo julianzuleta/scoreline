@@ -68,7 +68,7 @@ function body(m) {
     h('div', { class: 't' }, crest(A, 's72'), teamLink(A, { size: 's20' }), h('div', { class: 'scorers' }, scorers(m.away.id).map((e) => h('span', null, goalText(e))))));
 
   const facts = h('section', { class: 'card card-body pad' },
-    h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: '14px' } },
+    h('div', { class: 'facts-grid' },
       fact(t('Kick-off'), `${fmt.date(m.ts)}, ${fmt.time(m.ts)}`),
       fact(t('Venue'), [m.venue, m.city].filter(Boolean).join(', ') || '–'),
       fact(t('Attendance'), m.attendance ? fmt.int(m.attendance) : t('Not reported')),
@@ -147,7 +147,7 @@ function statsCard(m, H, A, yH, yA) {
     { name: t('Red cards'), a: yH.filter((c) => c.kind === 'red').length, b: yA.filter((c) => c.kind === 'red').length, fmt: fmt.int },
   ].filter((r) => r.a != null || r.b != null);
   return h('section', { class: 'card card-body pad' },
-    h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' } },
+    h('div', { class: 'vs-head' },
       h('span', { class: 'team' }, h('i', { style: { width: '10px', height: '10px', borderRadius: '50%', background: 'var(--s1)', display: 'inline-block' } }), H.short),
       h('h3', { style: { fontSize: '15px' } }, t('Team stats')),
       h('span', { class: 'team' }, A.short, h('i', { style: { width: '10px', height: '10px', borderRadius: '50%', background: 'var(--s2)', display: 'inline-block' } }))),

@@ -3,7 +3,7 @@ import { h, fmt, crest, teamLink, formPills, statBars, pageHead, select, section
 import { t } from '../i18n.js';
 import { S, memo, team, teamsSorted, period } from '../state.js';
 import { href, openMatch } from '../router.js';
-import { chartCard, baseOption, catAxis, valAxis, legendOpt, tipHtml, tokens } from '../charts.js';
+import { chartCard, baseOption, catAxis, valAxis, legendOpt, tipHtml, tokens, isNarrow } from '../charts.js';
 import { dataTable } from '../components/table.js';
 import { teamProfile, cumulative, radarProfiles, headToHead, commonOpponents } from '../stats.js';
 
@@ -113,15 +113,15 @@ export default async function render(ctx) {
   const radarCard = chartCard({
     title: t('Style of play'), subtitle: t('Percentile rank among all clubs (100 = best; goals conceded, shots faced and cards are inverted).'),
     height: 420, span: 'col-7',
-    option: (th) => {
+    option: (th, chart) => {
       const detail = (rows) => rows.map((r) => ({ label: t(r.label), value: `${show(r)} · ${r.pct === null ? t('n/a') : t('{n}th pct', { n: Math.round(r.pct) })}` }));
       const entry = (name, rows, color) => ({ name, value: rows.map((r) => Math.round(r.pct ?? 0)), rows: detail(rows), lineStyle: { color, width: 2 }, itemStyle: { color, borderColor: th.surface, borderWidth: 2 }, areaStyle: { color, opacity: 0.12 } });
       return baseOption(th, {
         legend: legendOpt(th, { data: [A.short, B.short] }),
         tooltip: { trigger: 'item', formatter: (p) => tipHtml(th, p?.name ?? '', p?.data?.rows ?? []) },
         radar: {
-          indicator: rowsA.map((r) => ({ name: t(r.label), max: 100 })), center: ['50%', '57%'], radius: '64%', splitNumber: 4, shape: 'polygon',
-          axisName: { color: th.text2, fontSize: 11.5 }, splitLine: { lineStyle: { color: th.grid, width: 1 } }, splitArea: { show: false }, axisLine: { lineStyle: { color: th.grid } },
+          indicator: rowsA.map((r) => ({ name: t(r.label), max: 100 })), center: ['50%', '57%'], radius: isNarrow(chart, 420) ? '40%' : isNarrow(chart, 520) ? '48%' : '64%', splitNumber: 4, shape: 'polygon',
+          axisName: { color: th.text2, fontSize: isNarrow(chart, 420) ? 10 : 11.5 }, splitLine: { lineStyle: { color: th.grid, width: 1 } }, splitArea: { show: false }, axisLine: { lineStyle: { color: th.grid } },
         },
         series: [{ type: 'radar', symbol: 'circle', symbolSize: 8, data: [entry(A.short, rowsA, th.series[0]), entry(B.short, rowsB, th.series[1])] }],
       });

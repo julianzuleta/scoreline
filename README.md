@@ -23,6 +23,17 @@ python3 -m http.server 8080      # or: npm start
 
 The first load fetches one scoreboard per played matchday. Finished matchdays are cached in IndexedDB (they never change), so later loads are near-instant. **Refresh** (top right) re-fetches; while any match is live the app re-polls every minute.
 
+## On a phone
+
+The layout is built to fit down to ~320px wide:
+
+- **Nothing is wider than the screen.** Wide tables (the league table, match log, leaderboards) and the 20×20 results grid scroll sideways **inside their own card**, with a soft shadow on the edge that still has more to show. Cards, grids and the match drawer shrink instead of stretching past the viewport.
+- **Controls wrap.** Segmented controls (Overall / Home / Away, sort options…) wrap onto a second line instead of running off-screen. The scope bar becomes two columns (season, dates), the date menu opens as a **bottom sheet**, and the ⌘K search fills the width.
+- **Tighter on small screens:** denser table cells (less important columns hidden), one club card per row, two league logos per row on the landing page, a smaller scoreline in the match drawer, charts that drop decoration (corner captions, big radar rings) when they're narrow, and legends that make room for themselves instead of covering the plot.
+- **Touch-friendly:** 40px tap targets on touch devices, 16px form fields (so iOS doesn't zoom in), notch/home-bar safe areas. The header scrolls away on phones (it can be three rows tall) instead of staying pinned.
+
+There is no layout engine in the Node tests, so a few CSS rules are pinned by text-level tests (`test/mobile-css.test.js`), and for the real thing there is a **browser audit**: serve the app, switch your browser's devtools to a phone size, paste `tools/layout-audit.cjs` into the console and run `layoutAudit.runAll()`. It reports anything sticking out past the screen, content spilling out of its box and overlapping text, page by page.
+
 ## Language (English / Español)
 
 The **EN | ES** switch in the top bar changes the whole interface: every label, chart title and tooltip, table header, banner and the match drawer, plus number and date formats (Spanish uses a decimal comma and "28 nov"). The page re-renders in place, so your league, season, date range, tournament and pinned clubs stay put.
@@ -85,6 +96,7 @@ npm run smoke:app                          # boots the real main.js (4 ways: a r
 npm run i18n                               # checks the Spanish dictionary against the code and index.html
 node tools/node-smoke.mjs --lang=es        # every page in Spanish (also: tools/smoke-matrix.sh --lang=es); add --dump to read every string
 tools/render-charts.sh                     # macOS: rasterise every chart to PNG (dark card colour) to eyeball them
+# tools/layout-audit.cjs                   # paste into a browser console at phone width: layoutAudit.run() / .runAll() (see "On a phone")
 ```
 
 `.fixtures/` is git-ignored. Open the app with `?fixtures=1` to use your saved ESPN payload(s) from `.fixtures/`, or `?fixtures=demo` for the **synthetic** demo leagues and seasons (18- and 20-club tables, with full / partial / scores-only coverage; the league and season menus then list them). Demo data is random and exists only to exercise the UI offline. A copy of ECharts at `.fixtures/echarts.min.js` is used as a local fallback when the CDN is unreachable.

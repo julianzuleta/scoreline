@@ -1,7 +1,7 @@
 // Season overview: hero + KPI tiles, league table (scope filter), pin-aware race charts,
 // attack/defence scatter, distributions, discipline, latest results and next fixtures.
 import { h, fmt, crest, teamLink, formPills, pageHead, tile, segmented, segBar, empty } from '../ui.js';
-import { chartCard, baseOption, catAxis, valAxis, legendOpt, tip, tipHtml, barStyle, lineStyle } from '../charts.js';
+import { chartCard, baseOption, catAxis, valAxis, legendOpt, tip, tipHtml, barStyle, lineStyle, isNarrow } from '../charts.js';
 import { dataTable } from '../components/table.js';
 import { pinBar } from '../components/pinbar.js';
 import { S, memo, team, finished, upcoming, seasonTitle, period, tableOptions } from '../state.js';
@@ -152,7 +152,7 @@ function scatterCard(rows, scopeLabel) {
   return chartCard({
     title: t('Attack vs defence'), span: 'col-6', height: teamsHeight(),
     subtitle: t('Goals scored vs conceded per game · {scope}. Higher up means a tighter defence; further right means more goals.', { scope: scopeLabel }),
-    option: (th) => baseOption(th, {
+    option: (th, chart) => baseOption(th, {
       grid: { left: 22, right: 22, top: 28, bottom: 34, containLabel: true },
       tooltip: tip(th, {
         trigger: 'item',
@@ -168,7 +168,8 @@ function scatterCard(rows, scopeLabel) {
       }),
       xAxis: valAxis(th, { scale: true, name: t('Goals scored per game'), nameLocation: 'middle', nameGap: 28, nameTextStyle: { color: th.text3, fontSize: 12 } }),
       yAxis: valAxis(th, { scale: true, inverse: true, name: t('Goals conceded per game'), nameLocation: 'middle', nameGap: 38, nameTextStyle: { color: th.text3, fontSize: 12 } }),
-      graphic: [
+      // the four corner captions would print over each other on a phone, so they only show when there is room
+      graphic: isNarrow(chart, 560) ? [] : [
         { type: 'text', silent: true, right: 24, top: 6, style: { text: t('Scores freely · concedes little'), fill: th.text3, fontSize: 11.5, fontWeight: 500 } },
         { type: 'text', silent: true, left: 60, top: 6, style: { text: t('Tight · low scoring'), fill: th.text3, fontSize: 11.5, fontWeight: 500 } },
         { type: 'text', silent: true, right: 24, bottom: 48, style: { text: t('Goals at both ends'), fill: th.text3, fontSize: 11.5, fontWeight: 500 } },
@@ -179,7 +180,7 @@ function scatterCard(rows, scopeLabel) {
         type: 'scatter', name: t('Team dots'), silent: true, symbolSize: 8, z: 2,
         data: pts.map((p) => ({ value: [+p.gf.toFixed(3), +p.ga.toFixed(3)], itemStyle: { color: p.tm.color ?? th.series[0], borderColor: th.surface, borderWidth: 2 } })),
       }, {
-        type: 'scatter', name: t('Teams'), symbolSize: 28, z: 3,
+        type: 'scatter', name: t('Teams'), symbolSize: isNarrow(chart, 560) ? 22 : 28, z: 3,
         data: pts.map((p) => ({
           name: p.tm.short, value: [+p.gf.toFixed(3), +p.ga.toFixed(3)], pts: p.r.Pts, played: p.r.P, gd: p.r.GD,
           symbol: p.tm.logo ? `image://${p.tm.logo}` : 'circle',

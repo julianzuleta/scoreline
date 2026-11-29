@@ -3,7 +3,7 @@ import { h, fmt, crest, teamLink, formPills, tile, segBar, segmented, sectionTit
 import { t, tn, groupLabel } from '../i18n.js';
 import { S, memo, team, rankOf, upcoming, seasonTitle, period } from '../state.js';
 import { href, openMatch, setQuery } from '../router.js';
-import { chartCard, baseOption, catAxis, valAxis, legendOpt, tipHtml, tokens, disposeCharts } from '../charts.js';
+import { chartCard, baseOption, catAxis, valAxis, legendOpt, tipHtml, tokens, disposeCharts, isNarrow } from '../charts.js';
 import { dataTable } from '../components/table.js';
 import {
   tally, teamProfile, gameState, goalBuckets, BUCKETS, cumulative, rolling,
@@ -406,15 +406,15 @@ export default async function render(ctx) {
     return chartCard({
       title: t('Profile vs the league'), subtitle: t('Percentile rank among all clubs (100 = best; goals conceded, shots faced and cards are inverted). The grey ring is the league median.'),
       height: 340, span: 'col-4',
-      option: (th) => {
+      option: (th, chart) => {
         const c = club(th);
         const detail = rows.map((r) => ({ label: t(r.label), value: `${show(r)} · ${r.pct === null ? t('n/a') : t('{n}th pct', { n: Math.round(r.pct) })}` }));
         return baseOption(th, {
           legend: legendOpt(th, { data: [tm.short, t('League median')] }),
           tooltip: { trigger: 'item', formatter: (p) => tipHtml(th, p?.name ?? '', p?.data?.rows ?? []) },
           radar: {
-            indicator: rows.map((r) => ({ name: t(r.label), max: 100 })), center: ['50%', '57%'], radius: '60%', splitNumber: 4, shape: 'polygon',
-            axisName: { color: th.text2, fontSize: 11 }, splitLine: { lineStyle: { color: th.grid, width: 1 } },
+            indicator: rows.map((r) => ({ name: t(r.label), max: 100 })), center: ['50%', '57%'], radius: isNarrow(chart, 420) ? '40%' : isNarrow(chart, 520) ? '48%' : '60%', splitNumber: 4, shape: 'polygon', // (the axis names sit outside the ring, so it shrinks on a phone)
+            axisName: { color: th.text2, fontSize: isNarrow(chart, 420) ? 10 : 11 }, splitLine: { lineStyle: { color: th.grid, width: 1 } },
             splitArea: { show: false }, axisLine: { lineStyle: { color: th.grid } },
           },
           series: [{

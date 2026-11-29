@@ -42,3 +42,4 @@
 .picker { padding: 14px 16px; display: flex; align-items: center; gap: 14px; }
 .picker .col { display: grid; gap: 6px; min-width: 0; }
 .picker .team { font-size: 15px; }
+.picker select.select { width: 100%; max-width: none; min-width: 0; }

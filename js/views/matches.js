@@ -79,13 +79,13 @@ function scorePill(m) {
 
 const columns = () => [
   { key: 'date', label: t('Date'), sort: (r) => r.ts, defaultDir: 'desc', cell: (r) => h('span', null, fmt.date(r.ts), h('span', { class: 'muted' }, ` · ${fmt.time(r.ts)}`)) },
-  { key: 'mw', label: t('MW'), title: t('Matchweek (by games played)'), align: 'r', sort: (r) => r.m.matchweek ?? null, cell: (r) => r.m.matchweek ?? (r.m.knockout ? stageShort(r.m) : '–') },
+  { key: 'mw', label: t('MW'), title: t('Matchweek (by games played)'), align: 'r', hideMobile: true, sort: (r) => r.m.matchweek ?? null, cell: (r) => r.m.matchweek ?? (r.m.knockout ? stageShort(r.m) : '–') },
   { key: 'home', label: t('Home'), align: 'r', sort: (r) => r.H.short, cell: (r) => stop(teamLink(r.H, { size: 's20', right: true })) },
   { key: 'score', label: t('Score'), align: 'c', sort: (r) => (r.m.completed || r.m.live ? r.m.home.score - r.m.away.score : null), cell: (r) => scorePill(r.m) },
   { key: 'away', label: t('Away'), sort: (r) => r.A.short, cell: (r) => stop(teamLink(r.A, { size: 's20' })) },
   { key: 'venue', label: t('Venue'), hideMobile: true, sort: (r) => r.m.venue ?? null, cell: (r) => r.m.venue ?? '–' },
   { key: 'att', label: t('Attendance'), title: t('Reported attendance (blank when unknown)'), align: 'r', hideMobile: true, sort: (r) => r.m.attendance, cell: (r) => (r.m.attendance ? fmt.int(r.m.attendance) : '–') },
-  { key: 'goals', label: t('Goals'), align: 'r', sort: (r) => r.goals, cell: (r) => (r.goals == null ? '–' : r.goals) },
+  { key: 'goals', label: t('Goals'), align: 'r', hideMobile: true, sort: (r) => r.goals, cell: (r) => (r.goals == null ? '–' : r.goals) },
   {
     key: 'cards', label: t('Cards'), align: 'r', sort: (r) => r.cards,
     cell: (r) => (r.cards == null ? '–' : h('span', { class: 'cards-cell' },

@@ -3,6 +3,8 @@ import { h, esc } from './ui.js';
 import { dataTable } from './components/table.js';
 import { onPins } from './pins.js';
 import { t } from './i18n.js';
+import { isNarrow, fitLegend } from './chartfit.js';
+export { isNarrow, fitLegend };
 
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const hasECharts = () => typeof window.echarts !== 'undefined';
@@ -121,13 +123,15 @@ export function chartCard({ title, subtitle, height = 320, span = 'col-6', optio
   let mode = hasECharts() ? 'chart' : 'table';
   let chart = null;
   let tableBuilt = false;
+  let drawnWidth = 0;
 
   const handle = {
     usesPins: pins,
     chart: () => chart,
     redraw() {
       if (!chart || mode !== 'chart') return;
-      try { chart.setOption(option(tokens(), chart), { notMerge: true }); } catch (e) { console.error(`[chart] ${title}`, e); }
+      drawnWidth = chartEl.clientWidth;
+      try { chart.setOption(fitLegend(option(tokens(), chart), drawnWidth), { notMerge: true }); } catch (e) { console.error(`[chart] ${title}`, e); }
     },
     dispose() { ro.disconnect(); chart?.dispose(); chart = null; },
   };
@@ -140,7 +144,10 @@ export function chartCard({ title, subtitle, height = 320, span = 'col-6', optio
       chart = window.echarts.init(chartEl, null, { renderer: 'canvas' });
       handle.redraw();
       onReady?.(chart);
-    } else chart.resize();
+    } else {
+      chart.resize();
+      if (Math.abs(w - drawnWidth) >= 40) handle.redraw(); // a rotation or a resize across a breakpoint: rebuild so width-dependent layout (legend rows, labels) is recomputed
+    }
   });
 
   const showMode = (m) => {
