@@ -109,8 +109,9 @@ root.dataset.theme = 'dark';
 const body = new FakeElement('body');
 root.append(body);
 // mount points the app expects
-for (const id of ['view', 'banner-root', 'drawer-root', 'palette-root', 'nav', 'status', 'progress', 'refresh', 'theme', 'open-palette', 'kbd-hint']) {
+for (const id of ['view', 'scope-root', 'banner-root', 'drawer-root', 'palette-root', 'nav', 'status', 'brand-season', 'progress', 'refresh', 'theme', 'open-palette', 'kbd-hint']) {
   const el = new FakeElement('div'); el.setAttribute('id', id); body.append(el);
+  if (id === 'progress') el.append(new FakeElement('i'));
 }
 
 const DARK = { '--font': 'Inter, system-ui, sans-serif', '--plane': '#0d0d0d', '--surface-1': '#1a1a19', '--surface-2': '#232321', '--surface-3': '#2c2c2a', '--text-1': '#f0efec', '--text-2': '#c3c2b7', '--text-3': '#898781', '--grid': '#2c2c2a', '--axis': '#383835', '--border': 'rgba(255,255,255,.09)', '--s1': '#3987e5', '--s2': '#d95926', '--s3': '#199e70', '--s4': '#c98500', '--s5': '#d55181', '--s6': '#008300', '--s7': '#9085e9', '--s8': '#e66767', '--seq-100': '#cde2fb', '--seq-250': '#86b6ef', '--seq-400': '#3987e5', '--seq-550': '#1c5cab', '--seq-700': '#0d366b', '--div-neg': '#e66767', '--div-mid': '#383835', '--div-pos': '#3987e5', '--good': '#0ca30c', '--warning': '#fab219', '--critical': '#d03b3b' };
@@ -139,7 +140,13 @@ export function installFakeDom({ search = '?fixtures=demo', hash = '#/overview' 
   def('IntersectionObserver', class { observe() {} disconnect() {} unobserve() {} });
   def('requestAnimationFrame', (fn) => setTimeout(fn, 0));
   def('location', { search, hash, hostname: '', pathname: '/', href: `file:///index.html${search}${hash}`, protocol: 'file:' });
-  def('history', { replaceState: (_s, _t, url) => { g.location.hash = String(url).replace(/^[^#]*/, ''); }, pushState() {} });
+  def('history', {
+    replaceState: (_s, _t, url) => {
+      const m = /^([^?#]*)(\?[^#]*)?(#.*)?$/.exec(String(url));
+      if (m) { g.location.search = m[2] ?? ''; g.location.hash = m[3] ?? ''; }
+    },
+    pushState() {},
+  });
   def('navigator', { platform: 'MacIntel', userAgent: 'node-smoke', language: 'en-GB' });
   def('Event', class { constructor(type) { this.type = type; } });
   def('HashChangeEvent', g.Event);

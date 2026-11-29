@@ -1,7 +1,7 @@
 // Pinned-team chips + "add team" picker. Drives the multi-team charts.
 import { h, crest } from '../ui.js';
 import { getPins, pin, unpin, clearPins, onPins, MAX_PINS } from '../pins.js';
-import { team, teamsSorted } from '../state.js';
+import { S, team, teamsSorted } from '../state.js';
 
 export function pinBar({ label = 'Highlight teams', hint = 'Pick up to 8 teams to compare against the field.' } = {}) {
   const root = h('div', { class: 'filters', style: { marginBottom: '14px' } });
@@ -9,7 +9,7 @@ export function pinBar({ label = 'Highlight teams', hint = 'Pick up to 8 teams t
   let off = () => {};
 
   function render() {
-    const pins = getPins();
+    const pins = getPins().filter((p) => S.teams.has(p.id)); // clubs that aren't in the selected season are skipped
     const pinnedIds = new Set(pins.map((p) => p.id));
     const picker = h('select', {
       class: 'select', 'aria-label': 'Add a team to highlight',

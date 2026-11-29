@@ -2,18 +2,36 @@
 // A pin keeps its colour slot until it is removed: colour follows the entity,
 // so adding/removing other teams never repaints the survivors.
 
-const KEY = 'scoreline:pins';
+// Pins are kept per league (clubs differ), under "scoreline:pins:<league>". The Premier League's pins were
+// stored before leagues existed under plain "scoreline:pins"; they are picked up from there.
+const LEGACY_KEY = 'scoreline:pins';
+const keyFor = (league) => `scoreline:pins:${league}`;
 const MAX = 8;
+let scope = 'eng.1';
 let pins = [];
 let initialised = false;
 const subs = new Set();
 
-try {
-  const raw = localStorage.getItem(KEY);
-  if (raw) { pins = JSON.parse(raw); initialised = true; }
-} catch { /* ignore */ }
+function load(league) {
+  try {
+    let raw = localStorage.getItem(keyFor(league));
+    if (raw == null && league === 'eng.1') raw = localStorage.getItem(LEGACY_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    pins = Array.isArray(parsed) ? parsed : [];
+    initialised = Array.isArray(parsed);
+  } catch { pins = []; initialised = false; }
+}
+load(scope);
 
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(pins)); } catch { /* ignore */ } };
+/** Switch to another league's pins. */
+export function usePinScope(league) {
+  if (league === scope) return;
+  scope = league;
+  load(league);
+  emit();
+}
+
+const save = () => { try { localStorage.setItem(keyFor(scope), JSON.stringify(pins)); } catch { /* ignore */ } };
 const emit = () => subs.forEach((fn) => fn(getPins()));
 
 export const MAX_PINS = MAX;
@@ -34,10 +52,19 @@ export function unpin(id) { pins = pins.filter((p) => p.id !== id); initialised 
 export function togglePin(id) { return isPinned(id) ? (unpin(id), false) : pin(id); }
 export function clearPins() { pins = []; initialised = true; save(); emit(); }
 
-/** First visit only: pin a few teams (e.g. the current top 3) so charts aren't all grey. */
+/**
+ * Pin a few teams (e.g. the current top 3) so charts aren't all grey.
+ *  - first ever visit: seed and save
+ *  - later visits: leave the user's pins alone, even if they cleared them all
+ *  - a season where *none* of the pinned clubs exist: show the top teams instead, for this session only
+ *    (not saved, so the user's own pins return when they switch back)
+ */
 export function seedPins(ids, n = 3) {
-  if (initialised) { pins = pins.filter((p) => ids.includes(p.id)); return; }
-  pins = ids.slice(0, n).map((id, i) => ({ id, slot: i }));
-  initialised = true; save();
+  if (!initialised) {
+    pins = ids.slice(0, n).map((id, i) => ({ id, slot: i }));
+    initialised = true; save();
+  } else if (pins.length && !pins.some((p) => ids.includes(p.id))) {
+    pins = ids.slice(0, n).map((id, i) => ({ id, slot: i }));
+  }
 }
 export function onPins(fn) { subs.add(fn); return () => subs.delete(fn); }

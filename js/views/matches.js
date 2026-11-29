@@ -1,6 +1,6 @@
 // Matches explorer: every fixture with filters, a sortable table and a cards layout.
 import { h, fmt, crest, teamLink, pageHead, segmented, select, empty } from '../ui.js';
-import { S, memo, team, teamsSorted } from '../state.js';
+import { S, memo, team, teamsSorted, period } from '../state.js';
 import { openMatch, setQuery } from '../router.js';
 import { dataTable } from '../components/table.js';
 
@@ -213,7 +213,7 @@ export default async function render(ctx) {
   }
 
   const page = h('div', { class: 'page', dataset: { title: 'Matches' } },
-    pageHead({ eyebrow: 'Matches', title: 'Match explorer', sub: 'Every game this season. Filter by team, matchweek or result, then open any match for its timeline, stats and lineups.' }),
+    pageHead({ eyebrow: 'Matches', title: 'Match explorer', sub: `Every game in ${period()}. Filter by team, matchweek or result, then open any match for its timeline, stats and lineups.` }),
     filters, summary, tableCard, cardsEl);
   paint();
   return page;

@@ -2,6 +2,7 @@
 // game-state, players, records. No DOM; unit-tested in Node.
 
 import { BUCKETS } from './model.js';
+import { zoneFor } from './leagues.js';
 
 export { BUCKETS };
 export const pointsFor = (gf, ga) => (gf > ga ? 3 : gf === ga ? 1 : 0);
@@ -118,8 +119,9 @@ const byTable = (a, b) => b.Pts - a.Pts || b.GD - a.GD || b.GF - a.GF || a.name.
  * @param opts.venue 'all' | 'H' | 'A'
  * @param opts.last  only each team's last N games
  * @param opts.upTo  only each team's first N games (position history)
+ * @param opts.zones table bands for this league (see leagues.js); defaults to the Premier League's
  */
-export function standings(gamesMap, teams, { venue = 'all', last = null, upTo = null } = {}) {
+export function standings(gamesMap, teams, { venue = 'all', last = null, upTo = null, zones } = {}) {
   const rows = [];
   for (const [id, all] of gamesMap) {
     let gs = upTo ? all.slice(0, upTo) : all;
@@ -132,7 +134,7 @@ export function standings(gamesMap, teams, { venue = 'all', last = null, upTo = 
   const n = rows.length;
   rows.forEach((r, i) => {
     r.rank = i + 1;
-    r.zone = i < 4 ? 'top4' : i < 6 ? 'europe' : i >= n - 3 && n >= 12 ? 'rel' : null;
+    r.zone = zoneFor(i + 1, n, zones);
   });
   return rows;
 }

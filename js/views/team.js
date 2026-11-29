@@ -1,6 +1,6 @@
 // Team page: hero, season snapshot, game-state, trend charts, match log, scorers, next fixtures.
 import { h, fmt, crest, teamLink, formPills, tile, segBar, segmented, sectionTitle, pageHead, accent, ordinal } from '../ui.js';
-import { S, memo, team, rankOf, upcoming } from '../state.js';
+import { S, memo, team, rankOf, upcoming, seasonTitle, period } from '../state.js';
 import { href, openMatch, setQuery } from '../router.js';
 import { chartCard, baseOption, catAxis, valAxis, legendOpt, tipHtml, tokens, disposeCharts } from '../charts.js';
 import { dataTable } from '../components/table.js';
@@ -109,7 +109,7 @@ export default async function render(ctx) {
   const hero = h('section', { class: 'card team-hero', style: acc ? `--accent:${acc}` : undefined },
     crest(tm, 's96'),
     h('div', null,
-      h('div', { class: 'eyebrow' }, 'Premier League 2026-27'),
+      h('div', { class: 'eyebrow' }, seasonTitle()),
       h('h1', null, tm.name),
       h('div', { class: 'kicker' },
         total.rank ? h('span', { class: 'badge' }, `${ordinal(total.rank)} · ${total.Pts} pts`) : null,
@@ -170,7 +170,7 @@ export default async function render(ctx) {
         ]),
       }),
       card({
-        title: 'Runs', sub: 'Across all games this season', span: 'col-6',
+        title: 'Runs', sub: `Across all games in ${period()}`, span: 'col-6',
         body: dataTable({
           columns: [
             { key: 'label', label: 'Run', sort: false },
@@ -248,7 +248,7 @@ export default async function render(ctx) {
     sections.push(sectionTitle('Squad & fixtures'));
     sections.push(grid(
       card({
-        title: 'Scorers & discipline', sub: `${players.length} players with a goal or card this season`, span: next.length ? 'col-8' : 'col-12',
+        title: 'Scorers & discipline', sub: `${players.length} players with a goal or card in ${period()}`, span: next.length ? 'col-8' : 'col-12',
         body: players.length ? dataTable({
           columns: [
             { key: 'name', label: 'Player', sort: (p) => p.name, cell: (p) => h('b', null, p.name) },

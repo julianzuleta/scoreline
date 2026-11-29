@@ -1,7 +1,7 @@
 // Match drawer: opens on top of any view via  ?m=<eventId>.
 // Renders instantly from scoreboard data; lineups/referee/extra stats are fetched lazily from `summary`.
 import { h, crest, teamLink, fmt, statBars } from '../ui.js';
-import { match, team } from '../state.js';
+import { S, match, team } from '../state.js';
 import { closeMatch } from '../router.js';
 import { fetchSummary } from '../api.js';
 import { chartCard, baseOption, catAxis, valAxis, tipHtml } from '../charts.js';
@@ -162,7 +162,7 @@ const human = (s) => s.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpper
 async function loadDetails(m, slot, signal) {
   if (!slot) return;
   try {
-    const s = await fetchSummary(m.id, { signal });
+    const s = await fetchSummary(S.league.slug, m.id, { signal });
     if (signal.aborted || !slot.isConnected) return;
     const view = renderDetails(m, s);
     slot.replaceChildren(...view);

@@ -4,7 +4,8 @@ import { h, fmt, crest, teamLink, formPills, pageHead, tile, segmented, segBar, 
 import { chartCard, baseOption, catAxis, valAxis, legendOpt, tip, tipHtml, barStyle, lineStyle } from '../charts.js';
 import { dataTable } from '../components/table.js';
 import { pinBar } from '../components/pinbar.js';
-import { S, memo, team, finished, upcoming } from '../state.js';
+import { S, memo, team, finished, upcoming, seasonTitle, period } from '../state.js';
+import { zoneBands, ZONE_COLOR } from '../leagues.js';
 import {
   standings, positionHistory, cumulative, scorelineMatrix, goalsPerMatchHistogram,
   leagueGoalBuckets, matchweekTrend, byMatchweek, BUCKETS,
@@ -449,15 +450,15 @@ export default async function render(ctx) {
   const sm = S.summary;
   const root = h('div', { class: 'page', dataset: { title: 'Overview' } });
   root.append(pageHead({
-    eyebrow: 'Premier League 2026-27', title: 'Season overview',
-    sub: sm.played ? `Everything from ${fmt.int(sm.played)} matches played so far: standings, form, goals, discipline and results.` : 'Waiting for the first matches of the season.',
+    eyebrow: seasonTitle(), title: 'Season overview',
+    sub: sm.played ? `Everything from ${fmt.int(sm.played)} matches played: standings, form, goals, discipline and results.` : 'Waiting for the first matches of the season.',
   }));
   if (!sm.played) { root.append(h('div', { class: 'card' }, empty('No finished matches yet. Check back after the first round.'))); return root; }
 
   /* hero + KPI tiles */
   const hero = h('section', { class: 'card hero col-5' },
     h('div', null,
-      h('div', { class: 'label' }, 'Goals this season'),
+      h('div', { class: 'label' }, `Goals in ${period()}`),
       h('div', { class: 'value' }, fmt.int(sm.goals)),
       h('div', { class: 'sub' }, `${fmt.n2(sm.goalsPg)} per game across ${fmt.int(sm.played)} matches in ${sm.matchweeks} matchweek${sm.matchweeks === 1 ? '' : 's'}.`)),
     segBar([
@@ -480,7 +481,7 @@ export default async function render(ctx) {
   /* scope filter (table + attack/defence chart) */
   const q = ctx?.query ?? {};
   const scope = { venue: ['H', 'A'].includes(q.venue) ? q.venue : 'all', last: q.last === '5' ? 5 : null };
-  const scoped = () => memo(`ov:st:${scope.venue}:${scope.last}`, () => standings(S.games, S.teams, { venue: scope.venue, last: scope.last }));
+  const scoped = () => memo(`ov:st:${scope.venue}:${scope.last}`, () => standings(S.games, S.teams, { venue: scope.venue, last: scope.last, zones: S.league.zones }));
   const scopeText = () => `${{ all: 'Overall', H: 'Home games only', A: 'Away games only' }[scope.venue]} · ${scope.last ? `last ${scope.last} ${scope.venue === 'all' ? '' : scope.venue === 'H' ? 'home ' : 'away '}games` : 'all games'}`;
   const isOverall = () => scope.venue === 'all' && !scope.last;
 
@@ -502,7 +503,7 @@ export default async function render(ctx) {
     { key: 'form', label: 'Form', title: 'Last 5 results, oldest to newest', sort: false, cell: (r) => formPills(r.form) },
   ];
   const zoneLegend = h('div', { class: 'tbl-foot' },
-    h('span', { class: 'zone-legend' }, [['var(--s1)', 'Top 4'], ['var(--s3)', '5th–6th'], ['var(--critical)', 'Bottom 3']].map(([c, l]) => h('span', null, h('i', { style: { background: c } }), l))),
+    h('span', { class: 'zone-legend' }, zoneBands(S.league.zones, S.table.length).map((b) => h('span', null, h('i', { style: { background: ZONE_COLOR[b.key] } }), b.label))),
     h('span', null, 'Zones are indicative and shown for the overall table. Ties: goal difference, then goals scored.'));
   const subEl = h('p', null, scopeText());
   const tbl = dataTable({

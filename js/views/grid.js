@@ -108,7 +108,7 @@ export default async function render(ctx) {
     'Click a cell for the match; ×2 marks a repeated fixture (latest shown). Greyed cells are not played yet.');
 
   const page = h('div', { class: 'page', dataset: { title: 'Results grid' } },
-    pageHead({ eyebrow: 'Results grid', title: 'Every fixture at a glance', sub: 'The whole season as a cross-table. Spot upsets, rout scorelines and unplayed fixtures instantly.' }),
+    pageHead({ eyebrow: 'Results grid', title: 'Every fixture at a glance', sub: `${S.bounds.active ? 'Every fixture in the selected date range' : 'The whole season'} as a cross-table. Spot upsets, rout scorelines and unplayed fixtures instantly.` }),
     filters,
     h('section', { class: 'card' }, matrixHolder, h('div', { class: 'mx-legend-wrap' }, legendHolder), caption));
   draw();

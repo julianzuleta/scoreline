@@ -7,6 +7,8 @@
     "start": "python3 -m http.server 8080",
     "test": "node --test",
     "smoke": "node tools/node-smoke.mjs",
-    "smoke:charts": "node tools/node-smoke.mjs --real-charts"
+    "smoke:charts": "node tools/node-smoke.mjs --real-charts",
+    "smoke:matrix": "tools/smoke-matrix.sh",
+    "smoke:app": "node tools/app-smoke.mjs"
   }
 }

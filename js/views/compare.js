@@ -1,6 +1,6 @@
 // Compare two clubs: stat bars, percentile radar overlay, points overlay, head-to-head, common opponents.
 import { h, fmt, crest, teamLink, formPills, statBars, pageHead, select, sectionTitle, accent, ordinal } from '../ui.js';
-import { S, memo, team, teamsSorted } from '../state.js';
+import { S, memo, team, teamsSorted, period } from '../state.js';
 import { href, openMatch } from '../router.js';
 import { chartCard, baseOption, catAxis, valAxis, legendOpt, tipHtml, tokens } from '../charts.js';
 import { dataTable } from '../components/table.js';
@@ -167,13 +167,13 @@ export default async function render(ctx) {
   }
   const h2h = card({
     title: 'Head to head', span: 'col-6',
-    sub: meetings.length ? `${A.short} ${w.a}W · ${w.d}D · ${w.b}W ${B.short} · goals ${w.ga}–${w.gb}` : 'Season meetings so far',
+    sub: meetings.length ? `${A.short} ${w.a}W · ${w.d}D · ${w.b}W ${B.short} · goals ${w.ga}–${w.gb}` : `Meetings in ${period()}`,
     body: meetings.length
       ? h('ul', { class: 'rank-list' }, meetings.map((m) => h('li', { class: 'clickable', tabindex: 0, onClick: () => openMatch(m.id), onKeydown: (e) => { if (e.key === 'Enter') openMatch(m.id); } },
         h('span', { class: 'n' }, m.matchweek ? `MW${m.matchweek}` : ''),
         h('span', { class: 'main' }, h('b', null, `${team(m.home.id).short} v ${team(m.away.id).short}`), h('small', null, `${fmt.dateLong(m.ts)}${m.venue ? ` · ${m.venue}` : ''}`)),
         h('span', { class: 'val' }, `${m.home.score}–${m.away.score}`))))
-      : h('div', { class: 'empty' }, `${A.short} and ${B.short} haven’t met yet this season.`),
+      : h('div', { class: 'empty' }, `${A.short} and ${B.short} haven’t met in ${period()}.`),
   });
 
   /* common opponents */

@@ -1,7 +1,7 @@
 // Records & insights: extremes, streak boards, home advantage and the season's goal timeline.
 import { h, fmt, teamLink, pageHead, segmented, empty } from '../ui.js';
 import { chartCard, baseOption, catAxis, valAxis, legendOpt, tip, tipHtml, lineStyle } from '../charts.js';
-import { S, memo, team, finished } from '../state.js';
+import { S, memo, team, finished, seasonTitle, period } from '../state.js';
 import { records, STREAKS, matchweekTrend } from '../stats.js';
 import { openMatch, setQuery } from '../router.js';
 
@@ -51,7 +51,7 @@ function streakCard(key) {
   const def = STREAKS[key];
   const board = (rec().streaks[key] ?? []).filter((r) => r.longest > 0);
   return rankCard({
-    title: def.label, span: 'col-4', subtitle: 'Longest run of the season so far, by team.',
+    title: def.label, span: 'col-4', subtitle: `Longest run in ${period()}, by team.`,
     items: board.map((r) => ({
       main: teamLink(team(r.teamId), { size: 's20' }),
       sub: `Games ${r.from}–${r.to} · current run ${r.current}`,
@@ -97,7 +97,7 @@ function homeAdvantageCard() {
         .map((c) => ({ ...c, sort: { h: (r) => r.homeWinPct, d: (r) => r.drawPct, a: (r) => r.awayWinPct }[c.key] })),
       rows: trend,
     }),
-    foot: `Season so far: home ${fmt.pct(sm.homeWins / sm.played)} · draw ${fmt.pct(sm.draws / sm.played)} · away ${fmt.pct(sm.awayWins / sm.played)}.`,
+    foot: `Results split: home ${fmt.pct(sm.homeWins / sm.played)} · draw ${fmt.pct(sm.draws / sm.played)} · away ${fmt.pct(sm.awayWins / sm.played)}.`,
   });
 }
 
@@ -107,21 +107,21 @@ function goalTimelineCard() {
     return matchweekTrend(finished()).map((x) => { const goals = Math.round(x.goalsPg * x.matches); run += goals; return { mw: x.mw, matches: x.matches, goals, cum: run }; });
   });
   return chartCard({
-    title: 'Goals so far', span: 'col-4', height: 280,
+    title: 'Cumulative goals', span: 'col-4', height: 280,
     subtitle: 'Cumulative league goals by matchweek.',
     option: (t) => baseOption(t, {
       grid: { left: 6, right: 16, top: 22, bottom: 6, containLabel: true },
       tooltip: tip(t, {
         formatter: (ps) => {
           const x = rows[one(ps)?.dataIndex ?? 0] ?? { mw: '–', goals: 0, cum: 0 };
-          return tipHtml(t, `Matchweek ${x.mw}`, [{ color: t.series[0], label: 'Goals this week', value: String(x.goals) }, { label: 'Total so far', value: String(x.cum) }]);
+          return tipHtml(t, `Matchweek ${x.mw}`, [{ color: t.series[0], label: 'Goals this week', value: String(x.goals) }, { label: 'Running total', value: String(x.cum) }]);
         },
       }),
       xAxis: catAxis(t, rows.map((x) => x.mw), { boundaryGap: false }),
       yAxis: valAxis(t, { min: 0 }),
       series: [{ name: 'Total goals', type: 'line', data: rows.map((x) => x.cum), ...lineStyle(t, t.series[0]), showSymbol: rows.length < 4, areaStyle: { color: t.series[0], opacity: 0.1 } }],
     }),
-    table: () => ({ columns: cols(['mw', 'Matchweek', 'l'], ['matches', 'Matches'], ['goals', 'Goals'], ['cum', 'Total so far']), rows }),
+    table: () => ({ columns: cols(['mw', 'Matchweek', 'l'], ['matches', 'Matches'], ['goals', 'Goals'], ['cum', 'Running total']), rows }),
   });
 }
 
@@ -130,8 +130,8 @@ export default async function render(ctx) {
   const sm = S.summary;
   const root = h('div', { class: 'page', dataset: { title: 'Records' } });
   root.append(pageHead({
-    eyebrow: 'Premier League 2026-27', title: 'Records & insights',
-    sub: sm.played ? `Extremes, streaks and patterns from ${fmt.int(sm.played)} matches so far.` : 'Waiting for the first matches of the season.',
+    eyebrow: seasonTitle(), title: 'Records & insights',
+    sub: sm.played ? `Extremes, streaks and patterns from ${fmt.int(sm.played)} matches.` : 'Waiting for the first matches of the season.',
   }));
   if (!sm.played) { root.append(h('div', { class: 'card' }, empty('No finished matches yet. Records will appear after the first round.'))); return root; }
 
@@ -170,11 +170,11 @@ export default async function render(ctx) {
       items: r.latestGoals.map(({ m, e }) => ({ main: `${e.player ?? 'Unknown'}${ownGoalTag(e)}`, sub: `${shortMatch(m)} · ${fmt.dateShort(m.ts)}`, val: e.label, onClick: () => openMatch(m.id) })),
     }),
     rankCard({
-      title: 'Earliest goals', subtitle: 'Quickest goals of the season.',
+      title: 'Earliest goals', subtitle: `Quickest goals in ${period()}.`,
       items: r.earliestGoals.map(({ m, e }) => ({ main: `${e.player ?? 'Unknown'}${ownGoalTag(e)}`, sub: `${shortMatch(m)} · ${fmt.dateShort(m.ts)}`, val: e.label, onClick: () => openMatch(m.id) })),
     }),
     rankCard({
-      title: 'Red cards', subtitle: reds.length ? `${reds.length} this season, most recent first.` : 'None so far.', none: 'No red cards so far.',
+      title: 'Red cards', subtitle: reds.length ? `${reds.length} in ${period()}, most recent first.` : 'None.', none: `No red cards in ${period()}.`,
       items: reds.slice(0, 5).map(({ m, e }) => ({ main: `${e.player ?? 'Unknown'}`, sub: `${team(e.teamId).short} · ${shortMatch(m)}`, val: e.label, onClick: () => openMatch(m.id) })),
     }),
     rankCard({
