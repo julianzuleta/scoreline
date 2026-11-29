@@ -35,7 +35,6 @@ export const S = {
   range: { id: 'all' },
   bounds: { id: 'all', fromMs: null, toMs: null, active: false, label: 'Whole season' },
   source: null, // 'live' | 'fixtures'
-  updatedAt: null,
   errors: [],
   calendar: [],
 };
@@ -67,7 +66,6 @@ export function setDataset(payloads, meta = {}) {
   S.source = meta.source ?? null;
   S.errors = meta.errors ?? [];
   S.calendar = meta.calendar ?? [];
-  S.updatedAt = Date.now();
 
   // leagues made of tournaments: tag every match with its stage and tournament, and number matchweeks per tournament
   S.stages = meta.seasonInfo ?? null;

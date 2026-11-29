@@ -20,11 +20,11 @@ export default {
   'Overview': 'Resumen', 'Teams': 'Equipos', 'Team': 'Equipo', 'Matches': 'Partidos', 'Compare': 'Comparar',
   'Players': 'Jugadores', 'Records': 'Récords', // ('Results grid' is in grid.js)
 
-  // status line
-  '{n} match': '{n} partido', '{n} matches': '{n} partidos', '{n} of {total} matches': '{n} de {total} partidos',
-  'fixture data': 'datos de prueba', '{n} live': '{n} en vivo', 'updated {ago}': 'actualizado {ago}', '{label} season': 'temporada {label}',
-  'Loading {label}…': 'Cargando {label}…', 'Loading {label} · {done}/{total}': 'Cargando {label} · {done}/{total}',
-  'Load failed': 'Error de carga', 'Offline': 'Sin conexión',
+  // landing page (views/home.js)
+  'Leagues': 'Ligas', 'Choose a league': 'Elige una liga',
+  'Every match and team stat, season by season. Pick a competition to dive in.': 'Todos los partidos y estadísticas de equipo, temporada por temporada. Elige una competición para empezar.',
+  '{n} club': '{n} equipo', '{label} season': 'temporada {label}', // ('{n} clubs' is in overview.js)
+  'England': 'Inglaterra', 'Spain': 'España', 'Germany': 'Alemania', 'Italy': 'Italia', 'France': 'Francia', 'Argentina': 'Argentina',
 
   // banners and empty/error pages
   'ESPN returned no matches for {league} {season} yet.': 'ESPN aún no devolvió partidos para {league} {season}.',

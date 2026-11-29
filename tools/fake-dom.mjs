@@ -115,7 +115,7 @@ root.append(body);
 const shellTags = [...(readFileSync(new URL('../index.html', import.meta.url), 'utf8').split('<body>')[1] ?? '').matchAll(/<(\w+)((?:\s[^>]*)?)>([^<]*)/g)]
   .map(([, tag, attrs, text]) => ({ tag, text: text.trim(), attrs: [...attrs.matchAll(/([\w-]+)="([^"]*)"/g)].map((m) => [m[1], m[2]]) }));
 const withAttrs = (el, attrs) => { for (const [k, v] of attrs) if (k !== 'class' && k !== 'id') el.setAttribute(k, v); return el; };
-for (const id of ['view', 'scope-root', 'banner-root', 'drawer-root', 'palette-root', 'nav', 'status', 'brand-season', 'progress', 'refresh', 'theme', 'open-palette', 'kbd-hint', 'lang-toggle']) {
+for (const id of ['view', 'scope-root', 'banner-root', 'drawer-root', 'palette-root', 'nav', 'brand-season', 'progress', 'refresh', 'theme', 'open-palette', 'kbd-hint', 'lang-toggle']) {
   const src = shellTags.find((t) => t.attrs.some(([k, v]) => k === 'id' && v === id));
   const el = new FakeElement('div'); el.setAttribute('id', id); body.append(el);
   if (src) { withAttrs(el, src.attrs); if (src.attrs.some(([k]) => k === 'data-i18n') && src.text) el.textContent = src.text; }
@@ -156,11 +156,19 @@ export function installFakeDom({ search = '?fixtures=demo', hash = '#/overview' 
   def('ResizeObserver', class { constructor(cb) { this.cb = cb; } observe(el) { queueMicrotask(() => this.cb([{ target: el }])); } disconnect() {} unobserve() {} });
   def('IntersectionObserver', class { observe() {} disconnect() {} unobserve() {} });
   def('requestAnimationFrame', (fn) => setTimeout(fn, 0));
-  def('location', { search, hash, hostname: '', pathname: '/', href: `file:///index.html${search}${hash}`, protocol: 'file:' });
+  // Like a browser: assigning location.hash fires `hashchange` (asynchronously); history.replaceState changes it silently.
+  let currentHash = hash;
+  const loc = { search, hostname: '', pathname: '/', protocol: 'file:', get href() { return `file:///index.html${this.search}${currentHash}`; } };
+  Object.defineProperty(loc, 'hash', {
+    enumerable: true,
+    get: () => currentHash,
+    set: (v) => { const next = v === '' || String(v).startsWith('#') ? String(v) : `#${v}`; if (next === currentHash) return; currentHash = next; setTimeout(() => g.dispatchEvent(new g.HashChangeEvent('hashchange')), 0); },
+  });
+  def('location', loc);
   def('history', {
     replaceState: (_s, _t, url) => {
       const m = /^([^?#]*)(\?[^#]*)?(#.*)?$/.exec(String(url));
-      if (m) { g.location.search = m[2] ?? ''; g.location.hash = m[3] ?? ''; }
+      if (m) { loc.search = m[2] ?? ''; currentHash = m[3] ?? ''; }
     },
     pushState() {},
   });

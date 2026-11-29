@@ -112,14 +112,7 @@ h1, h2, h3, h4, p { margin: 0; }
 }
 .nav a:hover { background: var(--surface-2); color: var(--text-1); }
 .nav a[aria-current="page"] { background: var(--text-1); color: var(--plane); }
-/* In the markup the buttons come first and the status text second; row-reverse shows the status to the LEFT of the buttons, and when the two
-   don't fit side by side it drops onto a line under the buttons (still right-aligned). The status is never truncated, scrolled or hidden. */
-.topbar-actions { order: 3; flex: 1 1 0; min-width: 310px; display: flex; flex-direction: row-reverse; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
-.topbar-btns { display: flex; align-items: center; gap: 6px; flex: none; }
-.status-pill { flex: 0 1 auto; font-size: 12px; line-height: 1.3; color: var(--text-3); padding: 0 8px; text-align: right; }
-.status-pill b { color: var(--text-2); font-weight: 600; }
-.status-pill .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--good); margin-right: 6px; vertical-align: 1px; }
-.status-pill .dot.live { animation: pulse 1.6s infinite; background: var(--critical); }
+.topbar-actions { order: 3; flex: 1 1 0; min-width: 310px; display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
 /* Not enough room for brand + menu + buttons on one line: brand and buttons stay on top, the menu takes a full-width row of its own. */
 @media (max-width: 1359px) {
   .topbar-actions { order: 2; flex: 1 1 0; min-width: 0; }
@@ -463,8 +456,6 @@ table.tbl { width: 100%; border-collapse: separate; border-spacing: 0; font-size
 .scope-count { color: var(--text-2); font-size: 13px; margin-left: auto; }
 .scope-count b { color: var(--text-1); font-weight: 650; }
 .range-btn { height: 34px; padding: 0 12px; font-size: 13px; background: var(--surface-2); }
-.badge.cov { cursor: help; }
-.covdot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
 .view-loading { opacity: .5; transition: opacity .2s; pointer-events: none; }
 
 .popover {
@@ -512,3 +503,31 @@ table.tbl { width: 100%; border-collapse: separate; border-spacing: 0; font-size
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
 }
+
+
+/* ───────── landing page: choose a league ───────── */
+/* The section menu, scope bar and Refresh all belong to one league, so they're hidden until one is chosen. */
+body[data-page="home"] .nav, body[data-page="home"] .scopebar, body[data-page="home"] #refresh { display: none; }
+.home { padding-top: clamp(24px, 7vh, 72px); }
+.home-hero { text-align: center; max-width: 720px; margin: 0 auto clamp(28px, 5vh, 52px); }
+.home-hero h1 { font-size: clamp(32px, 5.4vw, 54px); line-height: 1.05; letter-spacing: -.035em; font-weight: 750; }
+.home-hero p { color: var(--text-3); margin: 14px auto 0; font-size: clamp(14px, 1.6vw, 16.5px); max-width: 52ch; }
+.league-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 232px), 1fr)); gap: 18px; max-width: 1120px; margin: 0 auto; }
+.league-card {
+  position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 3px; padding: 40px 18px 24px;
+  background: var(--surface-1); border: 1px solid var(--border); border-radius: calc(var(--radius) + 6px); box-shadow: var(--shadow);
+  transition: transform .22s var(--ease), border-color .2s, box-shadow .22s var(--ease);
+}
+.league-card:hover, .league-card:focus-visible { transform: translateY(-4px); border-color: var(--border-strong); box-shadow: 0 22px 44px -22px rgba(0, 0, 0, .65), 0 0 0 1px var(--s1); }
+.league-card:focus-visible { outline: none; }
+.league-card[aria-current="true"] { border-color: var(--s1); }
+.league-card .badge { position: absolute; top: 12px; right: 12px; }
+/* ESPN's league logos are made for light backgrounds, so they sit on a light tile in both themes. */
+.league-logo { width: 128px; height: 128px; border-radius: 30px; display: grid; place-items: center; margin-bottom: 16px; background: #fff; box-shadow: inset 0 0 0 1px rgba(11, 11, 11, .07), 0 14px 28px -16px rgba(0, 0, 0, .55); }
+.league-img { width: 88px; height: 88px; object-fit: contain; }
+.league-mono { font-size: 30px; font-weight: 800; letter-spacing: -.03em; color: #1a1a19; }
+.league-name { font-size: 20px; font-weight: 700; letter-spacing: -.02em; }
+.league-meta { color: var(--text-3); font-size: 13px; }
+.league-meta.season { font-variant-numeric: tabular-nums; }
+.league-card.loading .league-logo { animation: pulse 1s infinite; }
+.league-grid.busy .league-card:not(.loading) { opacity: .5; pointer-events: none; }

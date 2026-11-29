@@ -5,9 +5,6 @@ export default {
   'Win': 'Victoria', 'Draw': 'Empate', 'Loss': 'Derrota',
   'Form: {results}': 'Forma: {results}',
 
-  // time
-  'just now': 'justo ahora', '{n} min ago': 'hace {n} min', '{n} h ago': 'hace {n} h', '{n} d ago': 'hace {n} d',
-
   // generic
   'Nothing to show yet.': 'Todavía no hay nada que mostrar.',
 

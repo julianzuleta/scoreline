@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LEAGUES, leagueList, DEFAULT_LEAGUE, isLeague, getLeague, zoneFor, zoneBands } from '../js/leagues.js';
+import { LEAGUES, leagueList, DEFAULT_LEAGUE, isLeague, getLeague, zoneFor, zoneBands, leagueLogo } from '../js/leagues.js';
 import { standings } from '../js/stats.js';
 import { readScope, writeScope } from '../js/scope.js';
 
@@ -119,4 +119,18 @@ test('a new league with no pins gets the top clubs seeded once, and a season wit
   pins.seedPins(['x', 'y', 'z']); // none of the pinned clubs exist in this season
   assert.deepEqual(pins.getPins().map((p) => p.id), ['x', 'y', 'z']);
   assert.deepEqual(JSON.parse(store.get('scoreline:pins:fra.1')).map((p) => p.id), ['a', 'b', 'c'], 'the temporary view is not saved over the user’s pins');
+});
+
+/* ── landing page ── */
+test('every league has a remote ESPN logo (unique id) and a short monogram for when it does not load', () => {
+  const ids = leagueList.map((l) => l.logoId);
+  assert.ok(ids.every((id) => Number.isInteger(id) && id > 0), 'every league needs an ESPN league id');
+  assert.equal(new Set(ids).size, ids.length, 'two leagues share a logo');
+  assert.equal(LEAGUES['eng.1'].logoId, 23, 'confirmed from a saved ESPN payload');
+  assert.equal(LEAGUES['arg.1'].logoId, 1, 'confirmed from a saved ESPN payload');
+  for (const l of leagueList) {
+    assert.match(leagueLogo(l), /^https:\/\/a\.espncdn\.com\/i\/leaguelogos\/soccer\/500\/\d+\.png$/, `${l.slug}: logos are loaded from ESPN's CDN, never hosted here`);
+    assert.match(l.short, /^[A-Z0-9]{2,3}$/, `${l.slug}: monogram`);
+  }
+  assert.equal(new Set(leagueList.map((l) => l.short)).size, leagueList.length, 'monograms must be distinct');
 });

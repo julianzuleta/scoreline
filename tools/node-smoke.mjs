@@ -134,7 +134,7 @@ if (!S.matches.length) {
   const leader = S.table[0].teamId, second = S.table[1].teamId;
   const idle = [...S.games].find(([, g]) => g.length === 0)?.[0]; // a club with no games in this range
   let wanted = args.filter((a) => !a.startsWith('--'));
-  if (!wanted.length) wanted = ['/overview', '/teams', `/team/${leader}`, ...(idle ? [`/team/${idle}`] : []), '/matches', `/compare/${leader}/${second}`, '/compare', '/players', '/grid', '/records'];
+  if (!wanted.length) wanted = ['/home', '/overview', '/teams', `/team/${leader}`, ...(idle ? [`/team/${idle}`] : []), '/matches', `/compare/${leader}/${second}`, '/compare', '/players', '/grid', '/records'];
   wanted = wanted.map((r) => (r === '/team' ? `/team/${leader}` : r));
 
   for (const route of wanted) {
@@ -143,7 +143,8 @@ if (!S.matches.length) {
     disposeCharts();
     location.hash = `#${route}`;
     const r = parseHash();
-    const ctx = { route: { ...r, query: r.query }, query: r.query };
+    const picks = [];
+    const ctx = { route: { ...r, query: r.query }, query: r.query, current: S.league.slug, pickLeague: async (slug) => { picks.push(slug); } }; // (the last two are for the landing page)
     let node;
     try {
       const mod = await imp(`js/views/${r.name}.js`);
@@ -154,6 +155,26 @@ if (!S.matches.length) {
     dom.body.append(node);
     await tick();
 
+    if (r.name === 'home') { // the landing page: one logo card per league, the loaded one marked, a click picks it
+      const cards = node.querySelectorAll('a.league-card');
+      const { leagueList, leagueLogo } = await imp('js/leagues.js');
+      log(`  ${cards.length} league cards: ${cards.map((c) => c.getAttribute('data-league')).join(' ')}`);
+      if (cards.map((c) => c.getAttribute('data-league')).join() !== leagueList.map((l) => l.slug).join()) fail(route, 'one card per league, in the league order');
+      for (const c of cards) {
+        const l = leagueList.find((x) => x.slug === c.getAttribute('data-league'));
+        const img = c.querySelector('img');
+        if (!img || img.getAttribute('src') !== leagueLogo(l) || !/^https:\/\/a\.espncdn\.com\/i\/leaguelogos\/soccer\/500\/\d+\.png$/.test(img.getAttribute('src'))) fail(route, `${l.slug}: no ESPN logo image`);
+        if (!c.textContent.includes(l.name)) fail(route, `${l.slug}: the card should name the league`);
+        if (!/^(\?[^#]*)?#\/overview$/.test(c.getAttribute('href').replace(/^\//, ''))) fail(route, `${l.slug}: href should open its overview, got ${c.getAttribute('href')}`);
+        if ((l.slug !== 'eng.1') !== c.getAttribute('href').includes(`league=${l.slug}`)) fail(route, `${l.slug}: ?league= is only needed for non-default leagues (${c.getAttribute('href')})`);
+        if ((c.getAttribute('aria-current') === 'true') !== (l.slug === S.league.slug)) fail(route, `${l.slug}: only the loaded league is marked current`);
+        img?.dispatch('error'); // a logo that fails to load becomes a monogram
+        if (c.querySelector('img') || !c.querySelector('.league-mono')?.textContent) fail(route, `${l.slug}: no monogram after the logo failed`);
+      }
+      cards[3].click(); await tick();
+      if (picks.join() !== cards[3].getAttribute('data-league')) fail(route, `clicking a card should pick that league, got [${picks}]`);
+      if (node.querySelector('.busy') || node.querySelector('.loading')) fail(route, 'the card is still marked busy after the pick finished');
+    }
     try { node.querySelectorAll('button[data-m=table]').forEach((b) => b.click()); } catch (e) { fail(route, `table twin threw: ${short(e)}`); }
     await tick();
     try { node.querySelectorAll('th').filter((th) => (th.className || '').includes('sortable')).forEach((th) => th.dispatch('click')); } catch (e) { fail(route, `sorting threw: ${short(e)}`); }
@@ -223,19 +244,25 @@ if (!real) {
   try {
     const { mountScopebar } = await imp('js/components/scopebar.js');
     for (const y of read(`.fixtures/demo/${league}/seasons.json`)) addSeason({ year: y });
+    addSeason(S.season); // as main.js does after a load: the loaded season carries its coverage
     const rootEl = dom.document.getElementById('scope-root');
     const calls = [];
-    const bar = mountScopebar(rootEl, { onLeague: (l) => calls.push(['league', l]), onSeason: (y) => calls.push(['season', y]), onRange: (r) => calls.push(['range', r.id]) });
-    const lsel = rootEl.querySelector('#league-select');
-    log(`  league options: ${lsel.querySelectorAll('option').length} · selected: ${S.league.name}`);
-    if (lsel.querySelectorAll('option').length !== 6) fail('scopebar', 'expected 6 leagues in the picker');
+    const bar = mountScopebar(rootEl, { onSeason: (y) => calls.push(['season', y]), onRange: (r) => calls.push(['range', r.id]) });
+    const fields = rootEl.querySelectorAll('.scope-field');
+    log(`  scope fields: ${fields.map((f) => f.querySelector('.scope-label')?.textContent.trim()).join(' · ')}`);
+    if (rootEl.querySelector('#league-chip') || rootEl.querySelector('#league-select')) fail('scopebar', 'the scope bar has no league control: the home logo opens the landing page where leagues are chosen');
+    if (fields.some((f) => f.querySelector('.scope-label')?.textContent.trim() === i18n.t('League'))) fail('scopebar', 'there should be no "League" field in the scope bar');
+    if (!rootEl.querySelector('#season-select')) fail('scopebar', 'the season select should be the first control');
     if (S.tournaments.length > 1 && rootEl.querySelectorAll('#tournament-select option').length !== S.tournaments.length) fail('scopebar', 'a season with several tournaments needs a tournament picker');
     if (S.tournaments.length <= 1 && rootEl.querySelector('#tournament-select')) fail('scopebar', 'no tournament picker is needed for a single tournament');
-    lsel.value = 'ger.1'; lsel.dispatch('change');
-    if (!calls.some((c) => c[0] === 'league' && c[1] === 'ger.1')) fail('scopebar', 'league change did not call onLeague');
     const sel = rootEl.querySelector('#season-select');
     log(`  season options: ${sel.querySelectorAll('option').length} · range button: "${rootEl.querySelector('.range-btn').textContent.trim()}" · count: "${rootEl.querySelector('.scope-count').textContent.trim()}"`);
-    log(`  coverage badge: "${rootEl.querySelector('.badge.cov')?.textContent.trim() ?? '(none)'}" · tooltip: ${JSON.stringify(rootEl.querySelector('.badge.cov')?.getAttribute('title') ?? '')}`);
+    log(`  season menu: ${sel.querySelectorAll('option').map((o) => o.textContent.trim()).join(' | ')}`);
+    if (rootEl.querySelector('.badge.cov') || rootEl.querySelector('.covdot')) fail('scopebar', 'the coverage badge is gone from the scope bar');
+    if (S.season.coverage && S.season.coverage !== 'full' && S.season.coverage !== 'none') {  // a season with gaps is still flagged, in the season menu itself
+      const here = sel.querySelectorAll('option').find((o) => Number(o.getAttribute('value')) === S.season.year);
+      if (!here || !here.textContent.toLowerCase().includes(i18n.t(S.season.coverage === 'partial' ? 'Partial stats' : 'Scores only').toLowerCase())) fail('scopebar', `the ${S.season.coverage} season should be flagged in the season menu, got "${here?.textContent}"`);
+    }
     if (sel.querySelectorAll('option').length < 1) fail('scopebar', 'no season options');
     if (S.matches.length) {
       rootEl.querySelector('.range-btn').click();

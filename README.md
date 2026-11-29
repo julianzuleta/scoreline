@@ -35,16 +35,21 @@ The **EN | ES** switch in the top bar changes the whole interface: every label, 
 
 ## Pages
 
-`#/overview` · `#/teams` · `#/team/<id>` · `#/matches` · `#/compare` · `#/players` · `#/grid` · `#/records`.
+`#/home` (the landing page) · `#/overview` · `#/teams` · `#/team/<id>` · `#/matches` · `#/compare` · `#/players` · `#/grid` · `#/records`.
 Press `⌘K` / `Ctrl K` (or `/`) to search teams and matches. Every chart has a **Table** twin. A match drawer opens on top of any page via `?m=<eventId>`.
+
+## Landing page
+
+The **Scoreline** logo (top left) is the home button: it opens `#/home`, a page with one big logo card per league. Pick one to load it and open its overview. Opening the app with no route at all (`http://localhost:8080`) lands here and **loads nothing** until a league is chosen; `?league=ger.1` with no route is a deep link straight into that league's overview. While you're on the landing page, the section menu, scope bar and Refresh button are hidden, since they belong to one league. The league you were viewing is marked *Current*.
+
+The logos are ESPN's own league images (`a.espncdn.com/i/leaguelogos/soccer/500/<id>.png`), loaded at runtime like the club crests, with a monogram if one doesn't load. The ids are in `js/leagues.js` (`logoId`): 23 (Premier League) and 1 (Liga Profesional) were read from saved ESPN payloads; the other four are from memory.
 
 ## Leagues, seasons and date ranges
 
 A scope bar under the header applies to every page:
 
-- **League**: Premier League, La Liga, Bundesliga, Serie A, Ligue 1 or Liga Profesional (also reachable from the `⌘K` palette). Each league has its own seasons, pinned clubs and cache. League slugs (`eng.1`, `esp.1`, `ger.1`, `ita.1`, `fra.1`, `arg.1`) are ESPN's; if one returns nothing the app says so in a banner. The table is banded per league (Champions League / Europe, relegation play-off where the league has one, relegation); the bands are *indicative* typical allocations, not official ones for the season.
-- **Season**: the current season loads first. In the background the app probes ESPN backwards (one request per season, using Boxing Day as the sample matchday) and adds every earlier season it finds to the menu, stopping once ESPN has nothing. Finished seasons never change, so they are cached permanently after the first load. Each season shows how much detail ESPN holds for it:
-  **Full stats** (scores, team stats, goal/card events), **Partial stats**, or **Scores only**. Pages degrade gracefully: charts that need missing data show an empty state rather than guessing.
+- **League**: Premier League, La Liga, Bundesliga, Serie A, Ligue 1 or Liga Profesional, chosen on the **landing page** (see below; also reachable from the `⌘K` palette). There is no league dropdown or league control in the scope bar: the Scoreline logo (top left) takes you back to the landing page, and the current league is named under it (just the league: the season and tournament are in the scope bar and at the top of each page). Each league has its own seasons, pinned clubs and cache. League slugs (`eng.1`, `esp.1`, `ger.1`, `ita.1`, `fra.1`, `arg.1`) are ESPN's; if one returns nothing the app says so in a banner. The table is banded per league (Champions League / Europe, relegation play-off where the league has one, relegation); the bands are *indicative* typical allocations, not official ones for the season.
+- **Season**: the current season loads first. In the background the app probes ESPN backwards (one request per season, using Boxing Day as the sample matchday) and adds every earlier season it finds to the menu, stopping once ESPN has nothing. Finished seasons never change, so they are cached permanently after the first load. Seasons where ESPN holds less than the full detail (scores, team stats, goal/card events) are flagged in the menu itself, e.g. *2024-25 · partial stats* or *· scores only*. Pages degrade gracefully: charts that need missing data show an empty state rather than guessing.
 - **Tournament** (Argentina): the Liga Profesional is a calendar-year season of two tournaments, Apertura (January–May) and Clausura (July–November), each a league phase in two zones followed by knockouts. When a season has several, a Tournament picker appears and the page opens on the latest one that has started. See below.
 - **Dates**: *Whole season*, *Last 7 / 30 / 60 / 90 days* (anchored on the latest finished match, so they also work for past seasons), a month picker, or a custom from/to. The standings, charts, players and records are recomputed for just those matches, so a range is a "mini-table" of that window. In a range, "game n" counts from the start of the range, while matchweek labels stay true to the season.
 
@@ -76,7 +81,7 @@ node tools/make-demo-season.mjs .fixtures/scoreboard.json .fixtures/demo   # syn
 npm run smoke                              # render every view in Node (fake DOM + chart stub)
 npm run smoke:charts                       # same, but through the real ECharts (SSR) — needs .fixtures/echarts.min.js
 npm run smoke:matrix                       # every demo league × season × several date ranges (add --real-charts for real ECharts)
-npm run smoke:app                          # boots the real main.js and drives league/season/range switching, empty ranges, load failures and the EN ⇄ ES toggle
+npm run smoke:app                          # boots the real main.js (4 ways: a route, no route, ?league= and a typed route) and drives the landing page, league/season/range switching, empty ranges, load failures and the EN ⇄ ES toggle
 npm run i18n                               # checks the Spanish dictionary against the code and index.html
 node tools/node-smoke.mjs --lang=es        # every page in Spanish (also: tools/smoke-matrix.sh --lang=es); add --dump to read every string
 tools/render-charts.sh                     # macOS: rasterise every chart to PNG (dark card colour) to eyeball them

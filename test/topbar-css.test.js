@@ -39,26 +39,30 @@ test('on narrower screens the menu gets its own full-width row below the brand a
   assert.ok(order(m[3]) > order(m[2]), 'the menu comes after the actions, i.e. on the second row');
 });
 
-test('the status text is never truncated, clipped or hidden', () => {
-  const pill = rule('.status-pill');
-  assert.ok(pill, 'no .status-pill rule');
-  assert.doesNotMatch(pill, /white-space:\s*nowrap|overflow|text-overflow|display:\s*none/, 'an ellipsis / clip / nowrap cuts the status text off');
-  assert.doesNotMatch(css, /\.status-pill\s*\{[^}]*display:\s*none/, 'no breakpoint may hide the status text');
-  assert.doesNotMatch(css, /status-pill[^{]*\{[^}]*(?:text-overflow|overflow:\s*hidden)/, 'no variant of the rule may clip it either');
-  const actions = rule('.topbar-actions');
-  assert.match(actions, /flex-wrap:\s*wrap/, 'when the status and the buttons do not fit side by side, the status moves under the buttons');
-  assert.match(actions, /flex-direction:\s*row-reverse/, 'markup order is buttons then status; row-reverse shows the status on the left of the buttons');
+test('there is no status pill any more', () => {
+  const html = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'index.html'), 'utf8');
+  const main = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'js/main.js'), 'utf8');
+  assert.doesNotMatch(css, /status-pill/, 'css still styles .status-pill');
+  assert.doesNotMatch(html, /status-pill|id="status"/, 'index.html still has the pill');
+  assert.doesNotMatch(main, /setStatus|statusReady|#status/, 'main.js still writes to it');
 });
 
-test('index.html puts the buttons before the status text (row-reverse then shows the status to their left)', () => {
+test('the top bar holds the brand (a link to the landing page), the menu and the four buttons', () => {
   const html = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'index.html'), 'utf8');
-  const actions = html.slice(html.indexOf('class="topbar-actions"'), html.indexOf('</header>'));
-  assert.ok(actions.indexOf('class="topbar-btns"') > -1 && actions.indexOf('id="status"') > actions.indexOf('class="topbar-btns"'));
-  for (const id of ['open-palette', 'refresh', 'lang-toggle', 'theme']) assert.ok(actions.indexOf(`id="${id}"`) < actions.indexOf('id="status"'), `${id} should come before the status`);
+  const bar = html.slice(html.indexOf('<header class="topbar">'), html.indexOf('</header>'));
+  assert.match(bar, /<a class="brand" href="#\/home"/, 'the brand is the home button and goes to the landing page');
+  assert.doesNotMatch(bar, /league-select|<select/, 'no league dropdown in the top bar');
+  const actions = bar.slice(bar.indexOf('class="topbar-actions"'));
+  for (const id of ['open-palette', 'refresh', 'lang-toggle', 'theme']) assert.ok(actions.includes(`id="${id}"`), `${id} is missing from the buttons`);
 });
 
 test('when the menu moves to its own row it gets 10px of space above it', () => {
   const m = /@media \(max-width: 1359px\) \{[^@]*?\.nav \{([^}]*)\}/.exec(css);
   assert.ok(m, 'no .nav rule inside the (max-width: 1359px) media query');
   assert.match(m[1], /padding:\s*10px\b/, 'top padding of 10px');
+});
+
+test('the landing page hides what belongs to one league: the section menu, the scope bar and Refresh', () => {
+  const m = /body\[data-page="home"\] \.nav, body\[data-page="home"\] \.scopebar, body\[data-page="home"\] #refresh \{\s*display:\s*none/.exec(css);
+  assert.ok(m, 'no rule hiding .nav, .scopebar and #refresh on the landing page');
 });

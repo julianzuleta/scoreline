@@ -3,7 +3,10 @@
 // Checks the orchestration in main.js (state, URL, brand, banners, re-rendering) that the per-view smoke
 // test (node-smoke.mjs) can't see. It does NOT check layout or visuals.
 //
-//   node tools/app-smoke.mjs
+//   node tools/app-smoke.mjs                    # opens #/overview directly and drives everything
+//   node tools/app-smoke.mjs --boot=landing     # opens with no route: the landing page, nothing loads until a league is chosen
+//   node tools/app-smoke.mjs --boot=deeplink    # …?league=ger.1 with no route opens that league's overview
+//   node tools/app-smoke.mjs --boot=typed       # on the landing page, #/overview is typed in before any league was chosen
 
 import { readFileSync } from 'node:fs';
 import { pathToFileURL, fileURLToPath } from 'node:url';
@@ -11,13 +14,16 @@ import { dirname, join } from 'node:path';
 import { installFakeDom } from './fake-dom.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const dom = installFakeDom({ search: '?fixtures=demo', hash: '#/overview' });
+const boot = (process.argv.find((a) => a.startsWith('--boot=')) ?? '--boot=app').slice(7);
+const dom = installFakeDom({ search: boot === 'deeplink' ? '?fixtures=demo&league=ger.1' : '?fixtures=demo', hash: boot === 'app' ? '#/overview' : '' });
 const imp = (p) => import(pathToFileURL(join(root, p)).href);
 
 // A fetch that serves .fixtures/ from disk and can be told to fail for one league.
 const failing = new Set();
+const fetched = []; // every URL requested, to prove what did (not) load
 globalThis.fetch = async (url) => {
   const u = String(url);
+  fetched.push(u);
   if (![...failing].every((f) => !u.includes(f))) throw new Error(`network down (${u})`);
   if (!u.startsWith('.fixtures/')) throw new Error(`unexpected network request: ${u}`);
   try { const body = JSON.parse(readFileSync(join(root, u), 'utf8')); return { ok: true, status: 200, statusText: 'OK', json: async () => body }; }
@@ -25,7 +31,7 @@ globalThis.fetch = async (url) => {
 };
 
 await imp('tools/echarts-stub.js'); // main.js sees window.echarts and skips the CDN
-const { S, seasonTitle } = await imp('js/state.js');
+const { S } = await imp('js/state.js');
 
 let failures = 0;
 const check = (name, ok, detail = '') => { if (!ok) { failures++; console.log(`  ✗ ${name}${detail ? ` — ${detail}` : ''}`); } else console.log(`  ✓ ${name}`); };
@@ -39,35 +45,104 @@ const $ = (sel) => dom.document.querySelector(sel);
 const view = () => $('#view').textContent;
 const settled = () => !$('#refresh').classList.contains('spin');
 const q = () => new URLSearchParams(location.search);
+const body = dom.document.body;
+const onLanding = () => body.getAttribute('data-page') === 'home' && !!$('#view').querySelector('.league-grid');
+/** the league's overview is on screen (not the landing page) */
+const landed = (slug) => S.league.slug === slug && location.hash === '#/overview' && !onLanding() && new RegExp(S.league.name).test($('#view').textContent) && settled();
+const cardOf = (slug) => $(`#view a[data-league="${slug}"]`);
+/** Pick a league the way a visitor does: open the landing page and click its card. */
+const pickFromHome = async (slug) => { location.hash = '#/home'; await until(onLanding, 3000, 'landing page'); cardOf(slug).click(); };
+/** …or through the command palette (Ctrl K): type a query and click the entry whose label contains `label`. */
+const viaPalette = (query, label) => {
+  $('#open-palette').click();
+  const input = $('#palette-root input'); if (!input) return false;
+  input.value = query; input.dispatch('input');
+  const li = $('#palette-root').querySelectorAll('li').find((l) => l.textContent.includes(label));
+  li?.click();
+  return !!li;
+};
+
+if (boot !== 'app') {
+  console.log(`▸ boot with no route (${boot})`);
+  await imp('js/main.js');
+  const finish = () => { console.log(failures ? `\n✗ ${failures} check(s) failed` : '\n✓ app-level flows all pass'); process.exit(failures ? 1 : 0); };
+
+  if (boot === 'deeplink') {
+    check('?league=ger.1 with no route opens that league’s overview', await until(() => S.league.slug === 'ger.1' && location.hash === '#/overview' && !onLanding() && /Bundesliga/.test(view()) && settled(), 8000, 'deep link'), `${S.league.slug} ${location.hash}`);
+    check('the scope bar is there, and the brand line names the league', /Bundesliga/.test($('#brand-season').textContent) && !!$('#season-select'), $('#brand-season').textContent);
+    check('and the landing page was never shown', !body.getAttribute('data-page'));
+    finish();
+  }
+
+  if (boot === 'typed') {
+    check('starts on the landing page', await until(onLanding, 3000, 'landing'));
+    location.hash = '#/overview'; // typed in (or back/forward) before any league was chosen: there is nothing to show, so the default league loads
+    check('…the default league loads instead of a skeleton that never ends', await until(() => S.league.slug === 'eng.1' && S.full.matches.length > 0 && !onLanding() && /Premier League/.test(view()) && settled(), 8000, 'typed overview'), `${S.league.slug} ${location.hash} ${view().slice(0, 60)}`);
+    check('the scope bar is mounted, and the brand line names the league', !!$('#season-select') && /Premier League/.test($('#brand-season').textContent), $('#brand-season').textContent);
+    finish();
+  }
+
+  // boot === 'landing': no route at all
+  check('shows the landing page with all six leagues', await until(() => onLanding() && $('#view').querySelectorAll('a.league-card').length === 6, 4000, 'landing'));
+  await new Promise((r) => setTimeout(r, 300)); // give a stray load the chance to start
+  check('nothing was requested: no league is loaded until one is chosen', fetched.length === 0 && S.full.matches.length === 0, `${fetched.length} requests, first: ${fetched[0]}`);
+  check('the brand line is the tagline', $('#brand-season').textContent === 'Football dashboard', $('#brand-season').textContent);
+  check('no scope bar yet', !$('#season-select'));
+  check('no card claims to be current', !$('#view').querySelector('[aria-current="true"]'));
+  check('the page title says Leagues', /^Leagues/.test(dom.document.title), dom.document.title);
+
+  cardOf('eng.1').click(); // the default league must still load: nothing is loaded yet, even though it is the "current" one in the store
+  check('the Premier League loads and opens its overview', await until(() => landed('eng.1'), 8000, 'eng.1'), `${S.league.slug} ${location.hash} ${fetched.length} requests`);
+  check('the landing page flag is cleared and the scope bar appears', !body.getAttribute('data-page') && /Premier League/.test($('#brand-season').textContent) && !!$('#season-select'), $('#brand-season').textContent);
+  check('the URL is just the route (default league, no params)', !q().has('league') && location.hash === '#/overview', location.search);
+  check('the back button’s target — the landing page — still works, with this league marked', await (async () => { location.hash = '#/home'; return until(() => onLanding() && cardOf('eng.1').getAttribute('aria-current') === 'true', 3000, 'back home'); })());
+
+  await pickFromHome('arg.1');
+  check('another league loads from the landing page', await until(() => landed('arg.1'), 8000, 'arg.1'), `${S.league.slug} ${location.hash}`);
+  check('?league= is written for it', q().get('league') === 'arg.1', location.search);
+  finish();
+}
 
 console.log('▸ boot');
 await imp('js/main.js');
 check('first load renders the overview', await until(() => S.full.matches.length > 0 && $('#view').querySelector('.page'), 8000, 'first render'));
-check('brand names the league and season', $('#brand-season').textContent === 'Premier League 2026-27', $('#brand-season').textContent);
+check('the brand line names just the league, with no season', $('#brand-season').textContent === 'Premier League', $('#brand-season').textContent);
 check('URL has no league/season params for the defaults', !q().has('league') && !q().has('season'), location.search);
-check('scope bar mounted with all six leagues', $('#league-select')?.querySelectorAll('option').length === 6);
+check('scope bar mounted with no league control (the home logo is how you change league); the brand line names the league', !!$('#season-select') && !$('#league-chip') && !$('#league-select') && !/League|Liga\b/.test($('#scope-root').textContent.replace(/Premier League|La Liga|Liga Profesional/g, '')) && /Premier League/.test($('#brand-season').textContent), $('#scope-root').textContent.slice(0, 80));
+check('the landing page is not showing', !body.getAttribute('data-page'));
 check('season menu fills in as earlier seasons are found', await until(() => S.seasons.length >= 4, 6000, 'season discovery'), `found ${S.seasons.map((s) => s.label).join(', ')}`);
 const pinsEng = JSON.stringify(S.table.slice(0, 3).map((r) => r.teamId));
 
 console.log('\n▸ switch league → Bundesliga (18 clubs)');
 location.hash = '#/team/363'; await until(() => true, 60); // sit on a Premier League club page
-{ const sel = $('#league-select'); sel.value = 'ger.1'; sel.dispatch('change'); }
-check('league changes', await until(() => S.league.slug === 'ger.1' && settled(), 6000, 'league switch'), S.league.slug);
-check('brand follows', $('#brand-season').textContent === 'Bundesliga 2026-27', $('#brand-season').textContent);
+await pickFromHome('ger.1');
+check('league changes', await until(() => landed('ger.1'), 6000, 'league switch'), `${S.league.slug} ${location.hash}`);
+check('brand follows', $('#brand-season').textContent === 'Bundesliga', $('#brand-season').textContent);
 check('URL carries the league', q().get('league') === 'ger.1', location.search);
 check('lands on the overview (a Premier League club id means nothing here)', location.hash === '#/overview', location.hash);
 check('the page shows the Bundesliga', /Bundesliga/.test(view()), view().slice(0, 80));
 check('18 clubs, with a play-off band in the table', S.table.length === 18 && S.table.some((r) => r.zone === 'playoff'));
-check('league picker reflects the new league', $('#league-select').querySelectorAll('option').find((o) => o.getAttribute('selected') !== null || o.hasAttribute('selected'))?.getAttribute('value') === 'ger.1');
+check('the brand line names the new league', /Bundesliga/.test($('#brand-season').textContent), $('#brand-season').textContent);
+check('the landing page is left behind (menu and scope bar are back)', !body.getAttribute('data-page') && !!$('#season-select'));
 check('season menu is rebuilt for this league', await until(() => S.seasons.length === 2 && S.seasons.every((s) => s.label), 6000, 'bundesliga seasons'), S.seasons.map((s) => s.label).join(','));
 check('pins are seeded for this league (top clubs of the Bundesliga)', JSON.stringify(S.table.slice(0, 3).map((r) => r.teamId)) !== pinsEng);
+
+console.log('\n▸ the landing page (home button)');
+location.hash = '#/home';
+check('the home route shows six leagues', await until(onLanding, 3000, 'landing'), view().slice(0, 80));
+check('the loaded league is marked current, the others are not', cardOf('ger.1').getAttribute('aria-current') === 'true' && ['eng.1', 'esp.1', 'ita.1', 'fra.1', 'arg.1'].every((l) => cardOf(l).getAttribute('aria-current') !== 'true'));
+check('the brand line is the tagline there, not a season', $('#brand-season').textContent === 'Football dashboard', $('#brand-season').textContent);
+{ const n = fetched.length; cardOf('ger.1').click(); await until(() => location.hash === '#/overview', 3000, 'overview'); await new Promise((r) => setTimeout(r, 100));
+  check('choosing the league that is already loaded just opens its overview (no reload)', location.hash === '#/overview' && fetched.length === n && !body.getAttribute('data-page') && /Bundesliga/.test($('#brand-season').textContent), `fetches +${fetched.length - n}, ${location.hash}`); }
+check('the overview is back with its brand line', !!$('#view').querySelector('.page') && !onLanding());
 
 console.log('\n▸ switch season → 2025-26 (partial stats)');
 { const sel = $('#season-select'); sel.value = '2025'; sel.dispatch('change'); }
 check('season changes', await until(() => S.season?.year === 2025 && settled(), 6000, 'season switch'), String(S.season?.year));
 check('URL carries league and season', q().get('league') === 'ger.1' && q().get('season') === '2025', location.search);
-check('coverage badge says what is missing', /Partial stats/.test($('.badge.cov')?.textContent ?? ''), $('.badge.cov')?.textContent);
-check('page re-rendered for the new season', /2025-26/.test($('#brand-season').textContent));
+check('no coverage badge in the scope bar', !$('.badge.cov') && !$('.covdot'));
+check('a season with gaps is still flagged, in the season menu', /2025-26 · partial stats/.test($('#season-select').querySelectorAll('option').map((o) => o.textContent.trim()).join('|')), $('#season-select').querySelectorAll('option').map((o) => o.textContent.trim()).join('|'));
+check('page re-rendered for the new season (the brand line stays the league name)', /2025-26/.test(view()) && $('#brand-season').textContent === 'Bundesliga', `${$('#brand-season').textContent} | ${view().slice(0, 60)}`);
 
 console.log('\n▸ date range');
 { $('.range-btn').click(); $('.popover').querySelectorAll('.preset').find((b) => /Last 30/.test(b.textContent)).click(); }
@@ -86,7 +161,7 @@ check('range removed from the URL', !q().has('range'), location.search);
 console.log('\n▸ switching league resets a month/custom range and a past season');
 { $('.range-btn').click(); $('.popover').querySelectorAll('.month')[0].click(); }
 await until(() => S.range.id.startsWith('m:'), 2000, 'month range');
-{ const sel = $('#league-select'); sel.value = 'esp.1'; sel.dispatch('change'); }
+check('the command palette offers the other leagues', viaPalette('liga', 'Switch to La Liga'));
 check('La Liga loads on its current season with the whole-season range', await until(() => S.league.slug === 'esp.1' && settled(), 6000, 'esp'), S.league.slug);
 check('…at its latest season, not the old one', S.season.year === 2026 && !S.bounds.active, `${S.season.year} ${S.range.id}`);
 check('20 clubs', S.table.length === 20);
@@ -94,22 +169,24 @@ check('20 clubs', S.table.length === 20);
 console.log('\n▸ a failed load keeps the previous league on screen');
 failing.add('/ita.1/');
 const before = S.league.slug;
-{ const sel = $('#league-select'); sel.value = 'ita.1'; sel.dispatch('change'); }
+viaPalette('serie', 'Switch to Serie A');
 check('error banner is shown', await until(() => /Couldn.t load/.test($('#banner-root').textContent), 6000, 'error banner'), $('#banner-root').textContent);
 check('still on the previous league', S.league.slug === before, S.league.slug);
-check('the league picker snaps back', await until(() => $('#league-select')?.querySelectorAll('option').find((o) => o.hasAttribute('selected'))?.getAttribute('value') === before, 2000, 'picker revert'));
-check('the old page is still there', /La Liga/.test($('#brand-season').textContent) && !!$('#view').querySelector('.page'));
+check('the old page is still there', /La Liga/.test($('#brand-season').textContent) && !!$('#view').querySelector('.page') && !onLanding());
+await pickFromHome('ita.1');
+check('from the landing page the failure keeps you on the landing page', await until(() => /Couldn.t load/.test($('#banner-root').textContent) && !cardOf('ita.1')?.classList.contains('loading') && location.hash === '#/home', 6000, 'failure on the landing page'), `${location.hash} ${$('#banner-root').textContent}`);
+check('…with the league unchanged and all six cards usable again', S.league.slug === before && onLanding() && !$('#view').querySelector('.busy'), S.league.slug);
 failing.delete('/ita.1/');
-{ const sel = $('#league-select'); sel.value = 'ita.1'; sel.dispatch('change'); }
-check('and it works once the network is back', await until(() => S.league.slug === 'ita.1' && settled() && !/Couldn.t load/.test($('#banner-root').textContent), 6000, 'retry'), S.league.slug);
+cardOf('ita.1').click();
+check('and it works once the network is back', await until(() => landed('ita.1') && !/Couldn.t load/.test($('#banner-root').textContent), 6000, 'retry'), `${S.league.slug} ${location.hash}`);
 check('Serie A: 20 clubs, scores-only previous season is offered', S.table.length === 20 && await until(() => S.seasons.some((s) => s.year === 2025), 6000, 'ita seasons'));
 
 console.log('\n▸ Argentina: tournaments, zones and playoffs');
 {
-  const sel = $('#league-select'); sel.value = 'arg.1'; sel.dispatch('change');
-  check('Liga Profesional loads', await until(() => S.league.slug === 'arg.1' && settled(), 8000, 'arg'), S.league.slug);
+  await pickFromHome('arg.1');
+  check('Liga Profesional loads', await until(() => landed('arg.1'), 8000, 'arg'), `${S.league.slug} ${location.hash}`);
   check('seasons are named by calendar year', await until(() => S.seasons.length === 3, 6000, 'arg seasons') && S.seasons.map((x) => x.label).join() === '2026,2025,2024', S.seasons.map((x) => x.label).join());
-  check('it opens on the current tournament (the Clausura)', S.tournament === '6' && /Clausura/.test($('#brand-season').textContent), $('#brand-season').textContent);
+  check('it opens on the current tournament (the Clausura)', S.tournament === '6' && /Clausura/.test(view()) && $('#brand-season').textContent === 'Liga Profesional', `${$('#brand-season').textContent} | ${view().slice(0, 60)}`);
   check('a tournament picker with Apertura and Clausura', $('#tournament-select')?.querySelectorAll('option').length === 2);
   check('two zone tables of 15 clubs', $('#view').querySelectorAll('.tbl-group').length === 2 && /Zone tables/.test(view()) && /Group A/.test(view()) && /Group B/.test(view()));
   check('the top-8 band covers 16 clubs across both zones', S.table.filter((r) => r.zone === 'top').length === 16);
@@ -118,7 +195,7 @@ console.log('\n▸ Argentina: tournaments, zones and playoffs');
   check('matchweeks restart in each tournament', Math.max(...S.matches.map((m) => m.matchweek ?? 0)) <= 17, String(Math.max(...S.matches.map((m) => m.matchweek ?? 0))));
 
   const t = $('#tournament-select'); t.value = '1'; t.dispatch('change');
-  check('switching to the Apertura swaps the data', await until(() => S.tournament === '1' && /Apertura/.test($('#brand-season').textContent), 3000, 'tournament'), String(S.tournament));
+  check('switching to the Apertura swaps the data', await until(() => S.tournament === '1' && /Apertura/.test(view()) && $('#brand-season').textContent === 'Liga Profesional', 3000, 'tournament'), String(S.tournament));
   check('…and puts the choice in the URL', q().get('tournament') === '1', location.search);
   check('…while the zones follow the tournament', S.groups.length === 2 && $('#view').querySelectorAll('.tbl-group').length === 2);
 
@@ -148,8 +225,7 @@ console.log('\n▸ language toggle (English ⇄ Spanish)');
   check('the choice is remembered', localStorage.getItem('scoreline:lang') === 'es');
   check('static text follows (search button, nav and toggle labels, footer)', dom.document.querySelectorAll('[data-i18n="Search"]').every((e) => e.textContent === 'Buscar') && $('#nav').getAttribute('aria-label') === 'Secciones' && $('#lang-toggle').getAttribute('aria-label') === 'Idioma' && $('#refresh').getAttribute('title') === 'Actualizar datos' && /Datos: API pública/.test(dom.document.body.textContent), `nav="${$('#nav').getAttribute('aria-label')}" lang="${$('#lang-toggle').getAttribute('aria-label')}" refresh="${$('#refresh').getAttribute('title')}"`);
   check('the scope bar is re-translated', /Toda la temporada|Últimos|\d{1,2} \w+/.test($('.range-btn').textContent) && /partidos/.test($('.scope-count').textContent), $('.scope-count').textContent);
-  check('the brand line still names the league and season (not reset to the static tagline)', $('#brand-season').textContent === seasonTitle() && /Liga Profesional/.test($('#brand-season').textContent), $('#brand-season').textContent);
-  check('the status line is re-translated', /partidos|en vivo|temporada|actualizado/.test($('#status').textContent), $('#status').textContent);
+  check('the brand line still names the league (not reset to the static tagline)', $('#brand-season').textContent === S.league.name, $('#brand-season').textContent);
   check('the page re-rendered in Spanish (no stale English headings)', await until(() => !/Season overview|Zone tables|Top scorers/.test(view()) && view().length > 200, 3000, 're-render'), view().slice(0, 120));
   check('the scope did not change', S.league.slug === leagueBefore && S.season.year === seasonBefore && S.tournament === tournamentBefore);
   check('the document title is localised', /Scoreline/.test(dom.document.title) && !/Overview ·/.test(dom.document.title), dom.document.title);
@@ -164,6 +240,17 @@ console.log('\n▸ language toggle (English ⇄ Spanish)');
   { const b = $('#view').querySelectorAll('button').find((x) => /Mostrar toda la temporada/.test(x.textContent)); b?.click(); }
   check('…and its button recovers', await until(() => !S.bounds.active, 3000, 'recover in es'));
 
+  location.hash = '#/home';
+  check('the landing page is in Spanish', await until(() => onLanding() && /Elige una liga/.test(view()) && /Inglaterra · 20 equipos/.test(view()), 3000, 'landing in es'), view().slice(0, 140));
+  check('…with the brand line translated', $('#brand-season').textContent === 'Panel de fútbol', $('#brand-season').textContent);
+  btn('en').click();
+  check('switching language on the landing page re-renders it in place', await until(() => onLanding() && /Choose a league/.test(view()) && /England · 20 clubs/.test(view()), 3000, 'landing back in en'), view().slice(0, 140));
+  btn('es').click();
+  await until(() => /Elige una liga/.test(view()), 3000, 'landing es again');
+  btn('en').click();
+  await until(() => /Choose a league/.test(view()), 3000, 'landing en again');
+  location.hash = '#/overview';
+  await until(() => !onLanding() && !!$('#view').querySelector('.page'), 3000, 'overview again');
   btn('en').click();
   check('switches back to English', await until(() => html.lang === 'en' && /^Overview \| Teams/.test(nav()), 4000, 'english nav'), `${html.lang} ${nav()}`);
   check('…URL and storage follow', q().get('lang') === 'en' && localStorage.getItem('scoreline:lang') === 'en', location.search);

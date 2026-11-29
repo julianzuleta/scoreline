@@ -133,6 +133,7 @@ test('labels held in data tables (looked up at runtime, so the static check canâ
     ...Object.values(STREAKS).map((d) => d.label),
     ...RADAR_METRICS.map((m) => m.label),
     ...Object.values(LEAGUES).flatMap((l) => Object.values(l.zoneLabels ?? {})),
+    ...Object.values(LEAGUES).map((l) => l.country), // the landing page shows t(country)
     'Overview', 'Teams', 'Team', 'Matches', 'Compare', 'Players', 'Results grid', 'Records', // main.js ROUTES
     'Page', 'Team', 'League', // command-palette kinds
   ];

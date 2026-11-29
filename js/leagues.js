@@ -3,7 +3,7 @@
 //
 // ESPN identifies a league by a slug in the URL (…/soccer/<slug>/scoreboard). These slugs are from memory of
 // ESPN's public API and have NOT been verified against live responses from this project's sandbox — if one
-// returns nothing, the app shows an error banner and the league picker is the only thing that needs changing.
+// returns nothing, the app shows an error banner and the entry in LEAGUES below is the only thing that needs changing.
 //
 // Table bands are *indicative* (typical European and relegation allocations), not official: the real number of
 // Champions League places, play-off spots etc. varies by season. Positions are counted from the top
@@ -13,16 +13,20 @@ import { t, ordinal } from './i18n.js';
 
 export const DEFAULT_LEAGUE = 'eng.1';
 
+/** ESPN's own league logo (a remote image, nothing is hosted here). `id` is ESPN's league id: 23 and 1 are confirmed from saved payloads
+ *  (leagues[0].logos); the other four are from memory of ESPN's CDN and fall back to the `short` monogram if the image doesn't load. */
+export const leagueLogo = (league) => `https://a.espncdn.com/i/leaguelogos/soccer/500/${league.logoId}.png`;
+
 export const LEAGUES = {
-  'eng.1': { slug: 'eng.1', name: 'Premier League', country: 'England', clubs: 20, zones: { top: 4, europe: 2, playoff: 0, rel: 3 } },
-  'esp.1': { slug: 'esp.1', name: 'La Liga', country: 'Spain', clubs: 20, zones: { top: 4, europe: 3, playoff: 0, rel: 3 } },
-  'ger.1': { slug: 'ger.1', name: 'Bundesliga', country: 'Germany', clubs: 18, zones: { top: 4, europe: 2, playoff: 1, rel: 2 } },
-  'ita.1': { slug: 'ita.1', name: 'Serie A', country: 'Italy', clubs: 20, zones: { top: 4, europe: 2, playoff: 0, rel: 3 } },
-  'fra.1': { slug: 'fra.1', name: 'Ligue 1', country: 'France', clubs: 18, zones: { top: 3, europe: 3, playoff: 1, rel: 2 } },
+  'eng.1': { slug: 'eng.1', name: 'Premier League', short: 'PL', logoId: 23, country: 'England', clubs: 20, zones: { top: 4, europe: 2, playoff: 0, rel: 3 } },
+  'esp.1': { slug: 'esp.1', name: 'La Liga', short: 'LL', logoId: 15, country: 'Spain', clubs: 20, zones: { top: 4, europe: 3, playoff: 0, rel: 3 } },
+  'ger.1': { slug: 'ger.1', name: 'Bundesliga', short: 'BL', logoId: 10, country: 'Germany', clubs: 18, zones: { top: 4, europe: 2, playoff: 1, rel: 2 } },
+  'ita.1': { slug: 'ita.1', name: 'Serie A', short: 'SA', logoId: 12, country: 'Italy', clubs: 20, zones: { top: 4, europe: 2, playoff: 0, rel: 3 } },
+  'fra.1': { slug: 'fra.1', name: 'Ligue 1', short: 'L1', logoId: 9, country: 'France', clubs: 18, zones: { top: 3, europe: 3, playoff: 1, rel: 2 } },
   // Argentina plays calendar-year seasons made of tournaments (Apertura, Clausura), each with a group stage in two
   // zones of 15 and then knockouts. `zones` applies *per zone*: the top 8 of each zone reach the knockouts.
   'arg.1': {
-    slug: 'arg.1', name: 'Liga Profesional', country: 'Argentina', clubs: 30, format: 'tournaments', yearModel: 'calendar', firstSeason: 2002,
+    slug: 'arg.1', name: 'Liga Profesional', short: 'LPF', logoId: 1, country: 'Argentina', clubs: 30, format: 'tournaments', yearModel: 'calendar', firstSeason: 2002,
     groups: 2, zones: { top: 8, europe: 0, playoff: 0, rel: 0 }, zoneLabels: { top: 'Knockout places' },
   },
 };

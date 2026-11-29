@@ -138,7 +138,7 @@ if (listDynamic) { console.log(`\ndynamic keys (${dynamic.length}):`); for (cons
 else if (dynamic.length) console.log(`${dynamic.length} t(...) call${dynamic.length === 1 ? '' : 's'} use a non-literal key (checked at runtime instead; see --list-dynamic)`);
 const cap = (arr, n = args.includes('--all') ? Infinity : 60) => arr.slice(0, n).forEach((l) => console.log(`  ${l}`)) || (arr.length > n && console.log(`  … and ${arr.length - n} more`));
 if (errors.length) { console.log(`\n✗ ${errors.length} problem${errors.length === 1 ? '' : 's'}:`); cap(errors); }
-if (warnings.length) { console.log(`\n! ${warnings.length} warning${warnings.length === 1 ? '' : 's'}${strict ? '' : ' (not failing)'}:`); cap(warnings, 25); }
+if (warnings.length) { console.log(`\n! ${warnings.length} warning${warnings.length === 1 ? '' : 's'}${strict ? '' : ' (not failing)'}:`); cap(warnings, args.includes('--all') ? Infinity : 25); }
 const fail = errors.length > 0 || (strict && warnings.length > 0);
 console.log(fail ? '\n✗ i18n check failed' : '\n✓ i18n check passed');
 process.exit(fail ? 1 : 0);

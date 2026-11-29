@@ -3,12 +3,11 @@
 import { h, fmt } from '../ui.js';
 import { t, tn } from '../i18n.js';
 import { S, scopeMatches, leaguePhaseMatches } from '../state.js';
-import { leagueList, currentSeasonFor, seasonLabelFor } from '../leagues.js';
-import { RANGE_PRESETS, COVERAGE, describeCoverage, monthsOf, resolveRange, customRange, monthRange, parseRange, dayKey } from '../scope.js';
+import { currentSeasonFor, seasonLabelFor } from '../leagues.js';
+import { RANGE_PRESETS, COVERAGE, monthsOf, resolveRange, customRange, monthRange, parseRange, dayKey } from '../scope.js';
 
 const CAL = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>';
 const CARET = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
-const covDot = { full: 'var(--good)', partial: 'var(--warning)', scores: 'var(--text-3)', none: 'var(--text-3)' };
 
 let discovering = false;
 /** Tell the bar whether we're still looking for earlier seasons (shows a hint in the season menu). */
@@ -16,10 +15,10 @@ export function setDiscovering(on) { discovering = on; }
 
 /**
  * @param {HTMLElement} root
- * @param {{onLeague:(slug:string)=>void, onSeason:(year:number)=>void, onTournament:(id:string)=>void, onRange:(range:object)=>void}} cb
+ * @param {{onSeason:(year:number)=>void, onTournament:(id:string)=>void, onRange:(range:object)=>void}} cb
  * @returns {{update:()=>void, close:()=>void}}
  */
-export function mountScopebar(root, { onLeague, onSeason, onTournament = () => {}, onRange }) {
+export function mountScopebar(root, { onSeason, onTournament = () => {}, onRange }) {
   let pop = null;
   let offDoc = null;
   let seasonsDirty = false; // a season turned up while the menu was open; apply it once the menu closes
@@ -29,12 +28,6 @@ export function mountScopebar(root, { onLeague, onSeason, onTournament = () => {
     offDoc?.(); offDoc = null;
     root.querySelector('.range-btn')?.setAttribute('aria-expanded', 'false');
   };
-
-  function leagueField() {
-    const sel = h('select', { class: 'select', id: 'league-select', 'aria-label': t('League'), onChange: (e) => { close(); onLeague(e.target.value); } },
-      leagueList.map((l) => h('option', { value: l.slug, selected: l.slug === S.league.slug }, l.name)));
-    return h('div', { class: 'scope-field' }, h('label', { class: 'scope-label', for: 'league-select' }, t('League')), sel);
-  }
 
   /** Apertura / Clausura …: only for seasons made of several tournaments. */
   function tournamentField() {
@@ -55,13 +48,7 @@ export function mountScopebar(root, { onLeague, onSeason, onTournament = () => {
     },
       list.map((s) => h('option', { value: s.year, selected: s.year === S.season?.year }, `${s.label}${s.coverage && s.coverage !== 'full' && COVERAGE[s.coverage] ? ` · ${t(COVERAGE[s.coverage].label).toLowerCase()}` : ''}`)),
       discovering ? h('option', { value: '', disabled: true }, t('Searching earlier seasons…')) : null);
-    const cov = S.season?.coverage;
-    const why = cov && cov !== 'full' ? describeCoverage(S.season.detail) : null;
-    return h('div', { class: 'scope-field' },
-      h('label', { class: 'scope-label', for: 'season-select' }, t('Season')),
-      sel,
-      cov && COVERAGE[cov] ? h('span', { class: 'badge cov', tabindex: '0', title: `${t(COVERAGE[cov].hint)}${S.season.detail ? `\n${describeCoverage(S.season.detail)?.long ?? ''}` : ''}` },
-        h('i', { class: 'covdot', style: { background: covDot[cov] } }), t(COVERAGE[cov].label), why?.short && cov === 'partial' ? h('span', { class: 'muted' }, ` · ${why.short}`) : null) : null);
+    return h('div', { class: 'scope-field' }, h('label', { class: 'scope-label', for: 'season-select' }, t('Season')), sel);
   }
 
   function rangeField() {
@@ -136,7 +123,7 @@ export function mountScopebar(root, { onLeague, onSeason, onTournament = () => {
   function update() {
     close();
     root.replaceChildren(h('div', { class: 'scopebar-in' },
-      leagueField(), seasonField(), tournamentField(), rangeField(), countText(),
+      seasonField(), tournamentField(), rangeField(), countText(),
       S.bounds.active ? h('button', { class: 'btn ghost reset', type: 'button', onClick: () => onRange(parseRange('all')) }, t('Reset dates')) : null));
   }
 

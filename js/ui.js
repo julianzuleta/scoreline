@@ -52,13 +52,6 @@ export const fmt = {
   dateLong: (ts) => new Date(ts).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
   dateShort: (ts) => new Date(ts).toLocaleDateString(locale(), { day: 'numeric', month: 'short' }),
   time: (ts) => new Date(ts).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }),
-  ago: (ts) => {
-    const s = Math.max(0, (Date.now() - ts) / 1000);
-    if (s < 45) return t('just now');
-    if (s < 3600) return t('{n} min ago', { n: Math.round(s / 60) });
-    if (s < 86400) return t('{n} h ago', { n: Math.round(s / 3600) });
-    return t('{n} d ago', { n: Math.round(s / 86400) });
-  },
 };
 
 /* ───────── crest / team ───────── */

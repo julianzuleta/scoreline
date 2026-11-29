@@ -9,7 +9,7 @@
     "smoke": "node tools/node-smoke.mjs",
     "smoke:charts": "node tools/node-smoke.mjs --real-charts",
     "smoke:matrix": "tools/smoke-matrix.sh",
-    "smoke:app": "node tools/app-smoke.mjs",
+    "smoke:app": "node tools/app-smoke.mjs && node tools/app-smoke.mjs --boot=landing && node tools/app-smoke.mjs --boot=deeplink && node tools/app-smoke.mjs --boot=typed",
     "i18n": "node tools/i18n-check.mjs"
   }
 }

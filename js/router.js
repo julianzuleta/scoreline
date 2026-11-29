@@ -2,7 +2,7 @@
 // `m` opens the match drawer on top of whatever view is active.
 
 export function parseHash(hash = location.hash) {
-  const raw = hash.replace(/^#/, '') || '/overview';
+  const raw = hash.replace(/^#/, '') || '/home'; // no route at all = the landing page (choose a league)
   const [path, qs = ''] = raw.split('?');
   const parts = path.split('/').filter(Boolean);
   return {
