@@ -115,7 +115,7 @@ function positionCard(N) {
   const ordered = entries.slice().sort((a, b) => (a.data.at(-1) ?? 99) - (b.data.at(-1) ?? 99));
   return chartCard({
     title: t('Position by games played'), span: 'col-6', height: 400, pins: true,
-    subtitle: S.groups.length ? t('Position within its zone after each team’s n-th game (1st at the top).') : t('League position after each team’s n-th game (1st at the top).'),
+    subtitle: S.groups.length ? (S.league.groupNoun === 'conference' ? t('Position within its conference after each team’s n-th game (1st at the top).') : t('Position within its zone after each team’s n-th game (1st at the top).')) : t('League position after each team’s n-th game (1st at the top).'),
     option: (th) => {
       const pins = livePins();
       const endLabels = pins.length >= 1 && pins.length <= 4;
@@ -518,10 +518,11 @@ export default async function render(ctx) {
     { key: 'form', label: t('Form'), title: t('Last 5 results, oldest to newest'), sort: false, cell: (r) => formPills(r.form) },
   ];
   const zoned = S.groups.length > 1;
+  const conf = S.league.groupNoun === 'conference'; // MLS: the "zones" are conferences
   const bandSize = zoned ? S.groups[0].teamIds.length : S.table.length;
   const zoneLegend = h('div', { class: 'tbl-foot' },
     h('span', { class: 'zone-legend' }, zoneBands(tableOptions().zones, bandSize, S.league.zoneLabels).map((b) => h('span', null, h('i', { style: { background: ZONE_COLOR[b.key] } }), b.label))),
-    h('span', null, zoned ? t('Each zone is ranked on its own. Bands are indicative and shown for the overall table. Ties: goal difference, then goals scored.') : S.league.format === 'tournaments' && S.league.groups > 1 ? t('Zone tables aren’t available for this tournament, so all clubs are ranked together. Bands are indicative. Ties: goal difference, then goals scored.') : t('Zones are indicative and shown for the overall table. Ties: goal difference, then goals scored.')));
+    h('span', null, zoned ? (conf ? t('Each conference is ranked on its own. Bands are indicative and shown for the overall table. Ties: goal difference, then goals scored (MLS counts wins first, so a tied pair can differ from the official table).') : t('Each zone is ranked on its own. Bands are indicative and shown for the overall table. Ties: goal difference, then goals scored.')) : S.league.format === 'tournaments' && S.league.groups > 1 ? (conf ? t('Conference tables aren’t available for this season, so all clubs are ranked together. Bands are indicative. Ties: goal difference, then goals scored.') : t('Zone tables aren’t available for this tournament, so all clubs are ranked together. Bands are indicative. Ties: goal difference, then goals scored.')) : t('Zones are indicative and shown for the overall table. Ties: goal difference, then goals scored.')));
   const subEl = h('p', null, scopeText());
   // one table per zone (Argentina), otherwise a single table
   const tablesHost = h('div', { class: 'tbl-groups' });
@@ -536,7 +537,7 @@ export default async function render(ctx) {
     }));
   };
   buildTables();
-  const tableCard = h('section', { class: 'card col-12' }, h('div', { class: 'card-head' }, h('div', null, h('h3', null, zoned ? t('Zone tables') : t('League table')), subEl)), tablesHost, zoneLegend);
+  const tableCard = h('section', { class: 'card col-12' }, h('div', { class: 'card-head' }, h('div', null, h('h3', null, zoned ? (conf ? t('Conference tables') : t('Zone tables')) : t('League table')), subEl)), tablesHost, zoneLegend);
 
   let scatterEl = scatterCard(scoped(), scopeText());
   const update = () => {

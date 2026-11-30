@@ -53,6 +53,9 @@ export function ordinal(n) {
 
 /* ── names that come from ESPN in English but follow a pattern we can translate ── */
 const STAGE_WORDS = [
+  // longer phrases first, so "Conference Semifinals" isn't half-translated by the "Semifinals" rule below
+  [/\bConference Semi-?finals?\b/gi, 'Conference Semifinals'], [/\bConference Finals?\b/gi, 'Conference Finals'], [/\bMLS Cup\b/g, 'MLS Cup'],
+  [/\bWild Card\b/gi, 'Wild Card'], [/\bRound One\b/gi, 'Round One'], [/\bRegular Season\b/gi, 'Regular Season'], [/\bPlay-?in\b/gi, 'Play-in'],
   [/\bRound of 16\b/g, 'Round of 16'], [/\bQuarter-?finals?\b/gi, 'Quarterfinals'], [/\bSemi-?finals?\b/gi, 'Semifinals'],
   [/\bPlayoffs?\b/g, 'Playoffs'], [/\bGroup Stage\b/g, 'Group Stage'], // ("Final" is the same in Spanish)
 ];
@@ -63,10 +66,11 @@ export function stageLabel(name) {
   for (const [re, key] of STAGE_WORDS) out = out.replace(re, () => t(key));
   return out;
 }
-/** "Group A" → "Zona A" in Argentina (where zones are called zonas) or "Grupo A" elsewhere; unchanged in English. */
+/** "Group A" → "Zona A" in Argentina (where zones are called zonas) or "Grupo A" elsewhere; MLS's "Eastern Conference" → "Conferencia Este"; unchanged in English. */
 export function groupLabel(name, leagueSlug) {
   if (lang === 'en' || !name) return name ?? '';
-  return String(name).replace(/^Group\b/i, leagueSlug === 'arg.1' ? t('Zone') : t('Group'));
+  return String(name).replace(/^Group\b/i, leagueSlug === 'arg.1' ? t('Zone') : t('Group'))
+    .replace(/^Eastern Conference$/i, () => t('Eastern Conference')).replace(/^Western Conference$/i, () => t('Western Conference'));
 }
 
 /**

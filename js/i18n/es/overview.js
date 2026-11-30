@@ -28,7 +28,7 @@ export default {
   'Applies to the league table and the attack vs defence chart.': 'Se aplica a la tabla de posiciones y al gráfico de ataque vs defensa.',
 
   // league table
-  'League table': 'Tabla de posiciones', 'Zone tables': 'Tablas por zona', '{n} clubs': '{n} equipos',
+  'League table': 'Tabla de posiciones', 'Zone tables': 'Tablas por zona', 'Conference tables': 'Tablas por conferencia', '{n} clubs': '{n} equipos',
   'P': 'PJ', 'GA': 'GC', 'GD': 'DG', 'PPG': 'PPP', 'CS': 'VI', 'BTTS': 'AM', 'O2.5': 'M2,5', 'Form': 'Forma',
   'Played': 'Partidos jugados', 'Won': 'Ganados', 'Drawn': 'Empatados', 'Lost': 'Perdidos',
   'Goals for': 'Goles a favor', 'Goals against': 'Goles en contra', 'Goal difference': 'Diferencia de gol',
@@ -45,6 +45,9 @@ export default {
   'Leader · {name}': 'Líder · {name}', 'Field average': 'Promedio general',
   'Hover for the leader and field average. Pin up to 8 teams above the chart; colours stay with a team while it is pinned.': 'Pasa el cursor para ver al líder y el promedio general. Fija hasta 8 equipos sobre el gráfico; cada uno conserva su color mientras esté fijado.',
   'Position by games played': 'Posición según partidos jugados',
+  'Position within its conference after each team’s n-th game (1st at the top).': 'Posición dentro de su conferencia tras el partido n de cada equipo (1.º arriba).',
+  'Each conference is ranked on its own. Bands are indicative and shown for the overall table. Ties: goal difference, then goals scored (MLS counts wins first, so a tied pair can differ from the official table).': 'Cada conferencia se clasifica por separado. Las franjas son orientativas y se muestran en la tabla general. Desempates: diferencia de gol y luego goles a favor (la MLS cuenta primero las victorias, así que un empate puede ordenarse distinto a la tabla oficial).',
+  'Conference tables aren’t available for this season, so all clubs are ranked together. Bands are indicative. Ties: goal difference, then goals scored.': 'Las tablas por conferencia no están disponibles para esta temporada, así que todos los equipos se clasifican juntos. Las franjas son orientativas. Desempates: diferencia de gol y luego goles a favor.',
   'Position within its zone after each team’s n-th game (1st at the top).': 'Posición dentro de su zona tras el partido n de cada equipo (1.º arriba).',
   'League position after each team’s n-th game (1st at the top).': 'Posición en la tabla tras el partido n de cada equipo (1.º arriba).',
   '#{rank} · {pts} pts': 'N.º {rank} · {pts} pts', 'Pin a team to see its position': 'Fija un equipo para ver su posición',

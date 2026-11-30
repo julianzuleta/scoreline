@@ -6,8 +6,8 @@
 //
 //   node tools/node-smoke.mjs                         # every route, demo season 2026, whole season
 //   node tools/node-smoke.mjs /overview /team/363     # specific routes (a bare "/team" picks the leader)
-//   node tools/node-smoke.mjs --league=ger.1          # another demo league: eng.1 (default) · esp.1 · ger.1 · ita.1 · fra.1 · arg.1
-//   node tools/node-smoke.mjs --league=arg.1 --tournament=1   # a tournament (Apertura = 1, Clausura = 6) in a tournament league
+//   node tools/node-smoke.mjs --league=ger.1          # another demo league: eng.1 (default) · esp.1 · ger.1 · ita.1 · fra.1 · arg.1 · usa.1 · mex.1 · col.1
+//   node tools/node-smoke.mjs --league=arg.1 --tournament=1   # a tournament (Apertura = 1, Clausura = 6; mex.1 the same; col.1: Apertura = 1, Finalización = 5)
 //   node tools/node-smoke.mjs --season=2023           # another demo season (eng.1: 2026 full · 2025 full · 2024 partial · 2023 scores-only)
 //   node tools/node-smoke.mjs --range=m:2026-10       # apply a date range (all | 7d | 30d | m:YYYY-MM | c:from_to)
 //   node tools/node-smoke.mjs --real-fixture          # the real single-day payload
@@ -54,7 +54,7 @@ await i18n.initLang(lang);
 i18n.missing.clear();
 
 /** Words that only occur in our English UI text (kept conservative: nothing that is also a Spanish word, nor part of demo data). */
-const EN_WORDS = new Set('the of and with for this that your you are is not from after before per all last click view show shown season table points home away won lost drawn played goals goal scored conceded matches match games game results result upcoming latest average longest biggest highest lowest shots possession corners fouls cards clean sheets form streak record records club clubs team teams round week matchweek overview top bottom'.split(' '));
+const EN_WORDS = new Set('the of and with for this that your you are is not from after before per all last click view show shown season table points home away won lost drawn played goals goal scored conceded matches match games game results result upcoming latest average longest biggest highest lowest shots possession corners fouls cards clean sheets form streak record records club clubs team teams round week matchweek overview top bottom conference eastern western wild'.split(' '));
 const englishLeaks = (text) => {
   const seen = new Map();
   for (const m of text.matchAll(/[A-Za-z']+/g)) {
@@ -163,7 +163,9 @@ if (!S.matches.length) {
       for (const c of cards) {
         const l = leagueList.find((x) => x.slug === c.getAttribute('data-league'));
         const img = c.querySelector('img');
-        if (!img || img.getAttribute('src') !== leagueLogo(l) || !/^https:\/\/a\.espncdn\.com\/i\/leaguelogos\/soccer\/500\/\d+\.png$/.test(img.getAttribute('src'))) fail(route, `${l.slug}: no ESPN logo image`);
+        if (leagueLogo(l) === null) { // no logo known at all: a monogram from the start, and no image to fail
+          if (img || c.querySelector('.league-mono')?.textContent !== l.short) fail(route, `${l.slug}: a league without a logo id shows its monogram (${l.short}) and no image`);
+        } else if (!img || img.getAttribute('src') !== leagueLogo(l) || !(l.logoUrl ? /^https:\/\/upload\.wikimedia\.org\/.+\.(svg|png)$/ : /^https:\/\/a\.espncdn\.com\/i\/leaguelogos\/soccer\/500\/\d+\.png$/).test(img.getAttribute('src'))) fail(route, `${l.slug}: no logo image (ESPN's by id, or the league's own logoUrl)`);
         if (!c.textContent.includes(l.name)) fail(route, `${l.slug}: the card should name the league`);
         if (!/^(\?[^#]*)?#\/overview$/.test(c.getAttribute('href').replace(/^\//, ''))) fail(route, `${l.slug}: href should open its overview, got ${c.getAttribute('href')}`);
         if ((l.slug !== 'eng.1') !== c.getAttribute('href').includes(`league=${l.slug}`)) fail(route, `${l.slug}: ?league= is only needed for non-default leagues (${c.getAttribute('href')})`);

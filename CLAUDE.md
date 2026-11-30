@@ -7,7 +7,7 @@ Read **§1–§3 first**, then jump to the section you need. Anything marked **U
 
 ## 1. What this is, and how to resume in 2 minutes
 
-**Scoreline** is a single-page, no-build web dashboard of every match and team stat for six football leagues — Premier League (`eng.1`), La Liga (`esp.1`), Bundesliga (`ger.1`), Serie A (`ita.1`), Ligue 1 (`fra.1`) and Argentina's Liga Profesional (`arg.1`) — season by season. English and Spanish. Interactive ECharts charts (each with a table twin), sortable tables, a match drawer, player/records/compare pages, date-range and season scoping.
+**Scoreline** is a single-page, no-build web dashboard of every match and team stat for nine football leagues — Premier League (`eng.1`), La Liga (`esp.1`), Bundesliga (`ger.1`), Serie A (`ita.1`), Ligue 1 (`fra.1`), Argentina's Liga Profesional (`arg.1`), MLS (`usa.1`), Liga MX (`mex.1`) and Colombia's Primera A (`col.1`) — season by season. English and Spanish. Interactive ECharts charts (each with a table twin), sortable tables, a match drawer, player/records/compare pages, date-range and season scoping.
 
 **Nothing is hosted in the repo except code.** Data comes at runtime from ESPN's unofficial, keyless API; club crests and league logos from ESPN's CDN; charts from Apache ECharts on jsDelivr; the font from Google Fonts.
 
@@ -17,7 +17,7 @@ npm test                             # node:test unit tests (121 at last count)
 npm run i18n                         # Spanish dictionary vs the code (also runs inside npm test)
 npm run smoke:app                    # boots the real main.js in a fake DOM, 4 boot modes (see §12)
 npm run smoke                        # every page in the fake DOM
-tools/smoke-matrix.sh [--lang=es]    # every demo league × season × date range (90 combos)
+tools/smoke-matrix.sh [--lang=es]    # every demo league × season × tournament × date range (all nine leagues)
 ```
 
 Dev URLs: `?fixtures=demo` (synthetic leagues from `.fixtures/demo/`), `?fixtures=1` (your saved single ESPN payload), `?stubcharts=1`, `?lang=es`.
@@ -67,6 +67,7 @@ Dev URLs: `?fixtures=demo` (synthetic leagues from `.fixtures/demo/`), `?fixture
 9. **Lineup positions** (`.lineup .pos`) were still English in Spanish → `positionLabel()` (§9).
 10. **Landing page.** User removed the league dropdown in favour of a landing page (`#/home`) of league logo cards, reached by the Scoreline logo (§7). Then removed the `#league-chip` I'd added to the scope bar, removed the `.badge.cov` coverage badge, and asked that `#brand-season` show **only the league name** (no season).
 11. **Mobile sweep** (user: "panels … layout issues on mobile devices … some text stacks against other text … menus break past the viewport … do a full sweep"). Done by reading every stylesheet and view, not by looking at it (§3). See §8b.
+12. **Three more leagues** (user: "add three new leagues: MLS, colombian league, and mexican league"): `usa.1`, `mex.1`, `col.1`, built on the Argentina tournaments/zones machinery with **no real ESPN payloads to check against** (§6b).
 
 ---
 
@@ -117,6 +118,24 @@ tools/                     dev tools — see §12 (incl. layout-audit.cjs, the b
 **Storage:** `localStorage` `scoreline:theme`, `scoreline:lang`, `scoreline:pins:<league>` (legacy `scoreline:pins` = PL).
 
 **Derived-data caveats** (also in README): standings are derived from results (ties: GD then GF; La Liga/Serie A head-to-head first; no points deductions); "matchweek" = each side's n-th game; table bands are *indicative* not official; attendance 0 = not reported; xG/shot maps deliberately not invented.
+
+---
+
+## 6b. The nine leagues (MLS, Liga MX, Colombia added last — **ESPN structure UNVERIFIED**)
+
+All three new leagues are `format: 'tournaments'` (the Argentina machinery in `stages.js` + `api.js tournamentExtras`): ESPN's standings payload lists `seasons[].types[]`; a stage with `hasStandings: true` is a tournament (table), the stages after it are its knockouts; matches name their stage in `season.slug`; zones come from `children[]` of the per-stage standings. If any of that isn't as assumed, the code degrades (no stage info → one combined table with the playoffs counted in it; no zones → one combined table with bands widened by `league.groups`).
+
+| League | slug | model | bands (per table) | notes |
+| --- | --- | --- | --- | --- |
+| MLS | `usa.1` | calendar-year; `groups: 2`, `groupNoun: 'conference'`; one table stage + Wild Card/Round One/Conference Semifinals/Conference Finals/MLS Cup | top 9 per conference, label "Playoff places" | conference names ("Eastern/Western Conference") are translated by `groupLabel`; overview copy switches to "conference" wording |
+| Liga MX | `mex.1` | seasons "2026-27" (ASSUMED: Apertura + Clausura share one ESPN season); no zones | top 6 "Liguilla", 7th–10th "Play-in" | add `yearModel: 'calendar'` if ESPN gives each tournament its own year |
+| Primera A | `col.1` | calendar-year; Apertura + Finalización; no zones | top 8 "Playoff places" | `logoId: null` + `logoUrl` (Wikimedia BetPlay-Dimayor SVG) because ESPN's league logo id is unknown; `short: 'COL'` is the fallback monogram |
+
+- **Logo ids:** 23 (eng.1) and 1 (arg.1) are confirmed; esp/ger/ita/fra (15/10/12/9), MLS 19 and Liga MX 22 are from memory; Colombia uses an explicit `logoUrl` (Wikimedia) instead of an id (`leagueLogo()` prefers `logoUrl`, then the ESPN id, else `null` → monogram). A wrong id shows another league's logo (the monogram only covers *failed* loads), so check the landing page.
+- `zoneBands()` now accepts a label for the second band too (`zoneLabels.europe`, used for Liga MX's "Play-in"). `stageLabel()` also translates Wild Card / Round One / Conference Semifinals / Conference Finals / MLS Cup / Regular Season / Play-in (Spanish: Comodín, Primera ronda, Semifinales/Finales de conferencia, Copa MLS, Temporada regular, Repechaje); `period()` says "el torneo {name}".
+- A tournament that hasn't started (e.g. Liga MX's Clausura in the demo) shows a "No matches yet" page instead of the date-range message.
+- **Demo data:** `tools/make-demo-season.mjs` has a second, plan-driven builder (`PLANS` → `buildPlannedSeason`) for these three; the Argentina builder is untouched so its demo data is byte-identical. `defaultTournament()` uses the *real* clock, so demo tests must pick a tournament explicitly rather than rely on the default (Liga MX's default flips to the empty Clausura after 1 Jan 2027).
+- **To verify against the real feed** (user's terminal): the `curl … /apis/v2/sports/soccer/<slug>/standings` one-liner in the README ("MLS, Liga MX and Colombia"). Then adjust `leagues.js` (yearModel, bands, logo ids). MLS tie-break (wins first) is only mentioned in the footnote, not implemented.
 
 ---
 
@@ -218,11 +237,11 @@ Overview (KPI tiles, league table with zone bands + form pills + venue/last-N fi
 
 | Command | What it does |
 | --- | --- |
-| `npm test` | `node --test`: stats, scope, api, api-tournaments, leagues, stages, tournaments, i18n, topbar-css, mobile-css, chartfit, layout-audit (138 tests) |
+| `npm test` | `node --test`: stats, scope, api, api-tournaments, leagues, stages, tournaments, i18n, topbar-css, mobile-css, chartfit, layout-audit (142 tests) |
 | `npm run i18n` | dictionary completeness/consistency |
 | `npm run smoke` / `node tools/node-smoke.mjs [/route…] [--league=] [--season=] [--tournament=] [--range=] [--lang=es] [--real-fixture] [--real-charts [--svg-dir=…]] [--dump] [--verbose] [--quiet]` | renders each page in the fake DOM against demo data; checks no throw, charts/tables wired, no `NaN/undefined/null` text, scope bar checks, drawer (with a synthetic ESPN summary incl. lineups), landing page cards; in `--lang=es` also missing keys + English leaks + lineup positions |
 | `npm run smoke:app` = `node tools/app-smoke.mjs` + `--boot=landing` + `--boot=deeplink` + `--boot=typed` | boots the **real `main.js`**: league/season/range switching, empty ranges, failed loads (from a league page and from the landing page), Argentina tournaments/zones/playoffs, EN⇄ES toggle, landing page flows, nothing fetched until a league is chosen, `?league=` deep link, typed `#/overview` with no league |
-| `tools/smoke-matrix.sh [--real-charts] [--lang=es]` (`LEAGUES="ger.1 arg.1"`) | demo league × season × tournament × 5 ranges (90 runs) |
+| `tools/smoke-matrix.sh [--real-charts] [--lang=es]` (`LEAGUES="ger.1 arg.1"`) | demo league × season × tournament × 5 ranges (all nine leagues) |
 | `node tools/make-demo-season.mjs .fixtures/scoreboard.json .fixtures/demo` | regenerates synthetic leagues (seeded RNG; eng.1 real clubs cloned from the template; the rest fictional "Demo …" clubs; coverage mix full/partial/scores-only; Argentina with zones, tournaments, playoffs) |
 | `tools/render-charts.sh` | SSR real ECharts → SVG → PNG (macOS) |
 
@@ -244,7 +263,7 @@ Overview (KPI tiles, league table with zone bands + form pills + venue/last-N fi
 
 ## 14. State at the end of this session
 
-- **Last verification (all green):** `npm test` 138/138; `npm run i18n` ✓; `npm run smoke:app` (all four boot modes) ✓; `node tools/node-smoke.mjs --quiet` en / `--lang=es` / `--real-charts --lang=es` ✓; `tools/smoke-matrix.sh` and `tools/smoke-matrix.sh --lang=es` both 90/90 ✓ (run after the coverage-badge removal and the brand-line change).
+- **Last verification (all green):** `npm test` 142/142; `npm run i18n` ✓; `npm run smoke:app` (all four boot modes) ✓; `node tools/node-smoke.mjs --quiet` en / `--lang=es` / `--real-charts --lang=es` ✓; `tools/smoke-matrix.sh` and `tools/smoke-matrix.sh --lang=es` both 140/140 ✓ (nine leagues; run after the new-leagues work).
 - **Uncommitted** at the time of writing (the user commits): everything since the last auto-commit `385ea6a` — landing page (`js/views/home.js`, router/main/scopebar/CSS/README/tests/tools changes), status-pill removal, chip removal, coverage-badge removal, brand-line change, this file.
 - Never seen in a browser: **all CSS/layout, including everything in the mobile sweep (§8b)** (top bar breakpoints, landing page cards, Spanish string lengths, the wrapped menu, the bottom-sheet date menu), real ESPN responses for esp/ger/ita/fra/arg.
 
@@ -253,8 +272,9 @@ Overview (KPI tiles, league table with zone bands + form pills + venue/last-N fi
 ## 15. Open items, risks and cleanup candidates
 
 **UNVERIFIED assumptions (check first when a browser/network is available):**
+00. **MLS / Liga MX / Colombia ESPN structure (§6b)** — never checked against real payloads: stage lists, zones, season years, slugs `usa.1`/`mex.1`/`col.1`.
 0. The whole mobile layout (§8b): run `layoutAudit.runAll()` at 360/375/390/412px and in landscape; look at the League table, results grid, match drawer (lineups, stat bars), date menu, palette, club cards, landing page and the charts' legends/radars.
-1. League logo ids: `eng.1`=23 and `arg.1`=1 are **confirmed** from saved payloads; `esp.1`=15, `ger.1`=10, `ita.1`=12, `fra.1`=9 are from memory (a wrong id falls back to a monogram — fix `logoId` in `js/leagues.js`).
+1. League logo ids: `eng.1`=23 and `arg.1`=1 are **confirmed** from saved payloads; `esp.1`=15, `ger.1`=10, `ita.1`=12, `fra.1`=9, `usa.1`=19, `mex.1`=22 are from memory and `col.1` uses `logoUrl` (Wikimedia, never fetched from here — only the URL's path hash was sanity-checked) — a wrong id shows the wrong league's logo; fix `logoId` in `js/leagues.js`).
 2. Lineup position codes (`position:*` in `shell.js`) are from memory of ESPN's soccer feed; no real `summary` payload is saved. Ask the user to save one (`curl 'https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/summary?event=<id>' > .fixtures/summary.json`) and compare `rosters[].roster[].position.abbreviation`.
 3. Argentina ESPN params and season-list behaviour (standings `seasons[]`, stage slugs, `season.slug` classification) were derived from the two saved payloads only.
 4. League slugs/`season` probing for other leagues, ESPN CORS, rate limits, live polling.

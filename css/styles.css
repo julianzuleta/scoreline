@@ -537,7 +537,7 @@ body[data-page="home"] .nav, body[data-page="home"] .scopebar, body[data-page="h
 .home-hero { text-align: center; max-width: 720px; margin: 0 auto clamp(28px, 5vh, 52px); }
 .home-hero h1 { font-size: clamp(32px, 5.4vw, 54px); line-height: 1.05; letter-spacing: -.035em; font-weight: 750; }
 .home-hero p { color: var(--text-3); margin: 14px auto 0; font-size: clamp(14px, 1.6vw, 16.5px); max-width: 52ch; }
-.league-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 232px), 1fr)); gap: 18px; max-width: 1120px; margin: 0 auto; }
+.league-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 232px), 1fr)); gap: 18px; max-width: 920px; margin: 0 auto; } /* 920px = three cards across at desktop width (nine leagues → 3 × 3) */
 .league-card {
   position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 3px; padding: 40px 18px 24px;
   background: var(--surface-1); border: 1px solid var(--border); border-radius: calc(var(--radius) + 6px); box-shadow: var(--shadow);

@@ -74,6 +74,16 @@ test('stage and group names that ESPN supplies in English are translated by patt
   assert.equal(groupLabel('Group A', 'arg.1'), 'Zona A', 'Argentina calls them zonas');
   assert.equal(groupLabel('Group B', 'eng.1'), 'Grupo B');
   assert.equal(groupLabel('Zona 3', 'arg.1'), 'Zona 3', 'only the English word is replaced');
+  assert.equal(groupLabel('Eastern Conference', 'usa.1'), 'Conferencia Este');
+  assert.equal(groupLabel('Western Conference', 'usa.1'), 'Conferencia Oeste');
+  assert.equal(stageLabel('Conference Semifinals'), 'Semifinales de conferencia', 'the long phrase wins over the plain "Semifinals" rule');
+  assert.equal(stageLabel('Conference Finals'), 'Finales de conferencia');
+  assert.equal(stageLabel('MLS Cup'), 'Copa MLS');
+  assert.equal(stageLabel('Wild Card'), 'Comodín');
+  assert.equal(stageLabel('Round One'), 'Primera ronda');
+  assert.equal(stageLabel('Apertura - Play-in'), 'Apertura - Repechaje');
+  assert.equal(stageLabel('Finalización - Quarterfinals'), 'Finalización - Cuartos de final');
+  assert.equal(stageLabel('Regular Season'), 'Temporada regular');
   await initLang('en');
 });
 

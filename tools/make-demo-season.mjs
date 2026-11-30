@@ -14,6 +14,12 @@
 //   ger.1  18 fictional clubs · 2026 full · 2025 partial       (18 clubs → relegation play-off band)
 //   ita.1  20 fictional clubs · 2026 full · 2025 scores only
 //   fra.1  18 fictional clubs · 2026 full · 2025 full
+//   usa.1  30 fictional clubs in two conferences of 15 · calendar-year seasons: one regular season, then Wild Card → Round One → Conference Semifinals →
+//          Conference Finals → MLS Cup. 2026 (playoffs in progress) · 2025 (complete).    (generic builder, see PLANS below)
+//   mex.1  18 fictional clubs, ONE table · "2026-27"-style seasons of two tournaments, Apertura then Clausura, each followed by a Play-in and the liguilla.
+//          2026-27 (Apertura liguilla in progress, Clausura not started) · 2025-26 (both complete)
+//   col.1  20 fictional clubs, ONE table · calendar-year seasons of two tournaments, Apertura then Finalización, each followed by quarter-finals → final.
+//          2026 (Finalización league phase in progress) · 2025 (complete)
 //   arg.1  30 fictional clubs in two zones of 15 · calendar-year seasons made of tournaments:
 //          2026 (Apertura complete; Clausura league phase + Round of 16 played, quarterfinals half played) · 2025 (both complete)
 //          · 2024 (one tournament, no zones). Stage names/slugs mirror ESPN's real ones.
@@ -342,6 +348,160 @@ function buildTournamentLeague(leagueDir, meta, idOffset) {
   writeFileSync(join(leagueDir, 'seasons.json'), JSON.stringify(years));
 }
 
+
+/* ── leagues described by a plan (MLS, Liga MX, Colombia): any number of tournaments, optional zones, a play-in and a knockout bracket ──
+ * plan(year) → { season:{startDate,endDate,displayName}, tournaments:[{ id, name, start, end, startTs, zones?:[names], interzonal?, direct?, playin?:[[a,b]…], ko:[{id,name,start,end,startTs}] }] }
+ * Dates are UTC; a stage is generated only if it starts before the demo "today" (plus a month for a league phase).
+ */
+function buildPlannedSeason(leagueDir, meta, year, idOffset, shared) {
+  const plan = meta.plan(year);
+  const clubs = teams.slice(0, meta.clubs);
+  for (const t of teams) { t.att = 0.7 + rnd() * 0.9; t.def = 0.7 + rnd() * 0.9; t.fans = ri(15000, 52000); }
+  ID_BASE = 401880000 + idOffset * 100000 + (year - 2023) * 10000;
+  let idx = 0;
+  const events = [], types = [], standingsFiles = [];
+  const put = (home, away, ts, st, completed) => {
+    const ev = makeMatch(idx++, home, away, ts, completed);
+    ev.season = { year, type: 13890 + st.id, slug: slugify(st.name) };
+    events.push(ev);
+    return ev;
+  };
+  for (const tn of plan.tournaments) {
+    types.push({ id: tn.id, name: tn.name, start: tn.start, end: tn.end, table: true }, ...tn.ko.map((k) => ({ ...k, table: false })));
+    if (tn.startTs > NOW + 30 * 864e5) continue; // not started: the stages exist, but there are no matches yet
+    const zoned = !!tn.zones;
+    const zones = zoned ? [clubs.slice(0, clubs.length / 2), clubs.slice(clubs.length / 2)] : [clubs];
+    const groupEvents = [];
+    const perZone = zones.map((z) => roundRobinAny(z));
+    const nRounds = Math.max(...perZone.map((r) => r.length));
+    for (let r = 0; r < nRounds; r++) {
+      perZone.forEach((rounds) => (rounds[r] ?? []).forEach(([home, away], i) => {
+        const ts = tn.startTs + (r * 7 + (i % 3)) * 864e5 + (i % 4) * 36e5;
+        groupEvents.push(put(home, away, ts, tn, ts < NOW));
+      }));
+    }
+    for (let k = 0; zoned && k < (tn.interzonal ?? 0); k++) {
+      zones[0].forEach((a, i) => {
+        const b = zones[1][(i + k) % zones[1].length];
+        const ts = tn.startTs + ((nRounds + k) * 7 + (i % 3)) * 864e5;
+        groupEvents.push(put(k ? b : a, k ? a : b, ts, tn, ts < NOW));
+      });
+    }
+    const inZone = (z) => groupEvents.filter((e) => e.competitions[0].competitors.every((c) => z.some((x) => x.id === c.team.id)));
+    const tables = zones.map((z) => groupTable(inZone(z), z));
+    const children = tables.map((rows, gi) => ({
+      uid: `s:600~g:${gi + 1}`, id: String(gi + 1), name: tn.zones?.[gi] ?? tn.name, abbreviation: tn.zones?.[gi] ?? tn.name,
+      standings: { id: '0', name: 'overall', displayName: 'Standings', season: year, seasonType: tn.id, seasonDisplayName: plan.season.displayName, entries: rows.map((r, i) => entryOf(r, i + 1)) },
+    }));
+    standingsFiles.push({ typeId: tn.id, payload: { uid: `${meta.slug}-demo`, id: meta.slug, name: meta.fullName, abbreviation: meta.name, season: { year, displayName: plan.season.displayName }, children } });
+
+    /* knockouts: per zone (or the single table) the top 8 seeds, after a play-in for the seeds the direct places leave open */
+    const ko = tn.ko.slice();
+    if (!ko.length) continue;
+    const winnerOf = (ev) => {
+      const [h, a] = ev.competitions[0].competitors;
+      let [hs, as] = scoreOf(ev);
+      if (hs === as) { h.score = String(hs + 1); hs++; } // no draws in a knockout (penalties, simply)
+      return hs > as ? h.team.id : a.team.id;
+    };
+    const club = (id) => clubs.find((c) => c.id === id);
+    const seeds = tables.map((rows) => rows.map((r) => r.club));
+    if (tn.playin) {
+      const stage = ko.shift();
+      seeds.forEach((list, zi) => {
+        const direct = list.slice(0, tn.direct);
+        const winners = tn.playin.map(([a, b], i) => {
+          const home = list[a - 1], away = list[b - 1];
+          const ts = stage.startTs + (zi * 2 + i) * 864e5;
+          if (ts > NOW + 3 * 864e5 && year === 2026) return home;
+          const done = ts < NOW;
+          const ev = put(home, away, ts, stage, done);
+          return done ? club(winnerOf(ev)) : home;
+        });
+        seeds[zi] = [...direct, ...winners];
+      });
+    }
+    let pairs = seeds.flatMap((list) => [0, 1, 2, 3].map((i) => [list[i], list[7 - i]])).filter(([a, b]) => a && b);
+    ko.forEach((stage) => {
+      const next = [];
+      pairs.forEach(([home, away], i) => {
+        const ts = stage.startTs + (i % 4) * 864e5 + (i % 3) * 36e5;
+        if (ts > NOW + 3 * 864e5 && year === 2026) return; // not yet scheduled in the demo
+        const done = ts < NOW;
+        const ev = put(home, away, ts, stage, done);
+        next.push(done ? club(winnerOf(ev)) : home);
+      });
+      pairs = [];
+      for (let i = 0; i + 1 < next.length; i += 2) pairs.push([next[i], next[i + 1]]);
+    });
+  }
+
+  /* write: per-date scoreboards (+ calendar), per-tournament standings, and the season entry for the league's standings.json */
+  const byDate = new Map();
+  for (const ev of events) {
+    const key = ev.date.slice(0, 10);
+    if (!byDate.has(key)) byDate.set(key, []);
+    byDate.get(key).push(ev);
+  }
+  const calendar = [...byDate.keys()].sort().map((k) => `${k}T08:00Z`);
+  const season = { year, ...plan.season };
+  const dir = join(leagueDir, String(year));
+  mkdirSync(dir, { recursive: true });
+  const names = [];
+  for (const [k, evs] of [...byDate].sort()) {
+    const name = `scoreboard-${k.replace(/-/g, '')}.json`;
+    writeFileSync(join(dir, name), JSON.stringify({ leagues: [{ ...tpl.leagues[0], name: meta.fullName, abbreviation: meta.name, slug: meta.slug, season, calendar, calendarType: 'day' }], events: evs, provider: tpl.provider }));
+    names.push(name);
+  }
+  writeFileSync(join(dir, 'index.json'), JSON.stringify(names));
+  for (const f of standingsFiles) writeFileSync(join(dir, `standings-${f.typeId}.json`), JSON.stringify(f.payload));
+  shared.seasons.push({ year, displayName: season.displayName, startDate: season.startDate, endDate: season.endDate, types: types.map((t) => ({ id: String(t.id), name: t.name, abbreviation: t.name, startDate: `${t.start}T05:00Z`, endDate: `${t.end}T05:00Z`, hasStandings: !!t.table })) });
+  shared.defaults[year] = standingsFiles.at(-1)?.payload;
+  console.log(`  ${meta.slug} ${season.displayName.split(' ')[0]}: ${names.length} matchdays, ${idx} matches (${plan.tournaments.length} tournament${plan.tournaments.length > 1 ? 's' : ''}${plan.tournaments[0].zones ? `, ${plan.tournaments[0].zones.length} zones` : ''}), ${clubs.length} clubs`);
+}
+
+function buildPlannedLeague(leagueDir, meta, idOffset) {
+  const shared = { seasons: [], defaults: {} };
+  const years = meta.years;
+  for (const y of years) buildPlannedSeason(leagueDir, meta, y, idOffset, shared);
+  const current = shared.defaults[years[0]];
+  writeFileSync(join(leagueDir, 'standings.json'), JSON.stringify({ uid: `${meta.slug}-demo`, id: meta.slug, name: meta.fullName, abbreviation: meta.name, children: current?.children ?? [], season: current?.season, seasons: shared.seasons.sort((a, b) => b.year - a.year) }));
+  writeFileSync(join(leagueDir, 'seasons.json'), JSON.stringify(years));
+}
+
+const D = (y, m, d, h = 19) => Date.UTC(y, m - 1, d, h); // m is 1-based here
+const iso = (y, m, d) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+const koStage = (id, name, y, m, d, span = 10) => ({ id, name, start: iso(y, m, d), end: new Date(Date.UTC(y, m - 1, d + span)).toISOString().slice(0, 10), startTs: D(y, m, d, 23) });
+const PLANS = {
+  'usa.1': (year) => ({
+    season: { startDate: `${year}-01-01T05:00Z`, endDate: `${year}-12-31T05:00Z`, displayName: `${year} Major League Soccer` },
+    tournaments: [{
+      id: 1, name: 'Regular Season', start: iso(year, 2, 15), end: iso(year, 10, 20), startTs: D(year, 2, 21),
+      zones: ['Eastern Conference', 'Western Conference'], interzonal: 2, direct: 7, playin: [[8, 9]],
+      ko: [koStage(2, 'Wild Card', year, 10, 21, 7), koStage(3, 'Round One', year, 10, 28, 14), koStage(4, 'Conference Semifinals', year, 11, 15, 10),
+        koStage(5, 'Conference Finals', year, 11, 29, 8), koStage(6, 'MLS Cup', year, 12, 7, 5)],
+    }],
+  }),
+  'mex.1': (year) => ({
+    season: { startDate: `${year}-06-01T05:00Z`, endDate: `${year + 1}-06-01T05:00Z`, displayName: `${year}-${String((year + 1) % 100).padStart(2, '0')} Mexican Liga MX` },
+    tournaments: [
+      { id: 1, name: 'Apertura', start: iso(year, 7, 1), end: iso(year, 11, 14), startTs: D(year, 7, 18, 2), direct: 6, playin: [[7, 10], [8, 9]],
+        ko: [koStage(2, 'Apertura - Play-in', year, 11, 14, 5), koStage(3, 'Apertura - Quarterfinals', year, 11, 19, 6), koStage(4, 'Apertura - Semifinals', year, 11, 29, 6), koStage(5, 'Apertura - Final', year, 12, 10, 10)] },
+      { id: 6, name: 'Clausura', start: iso(year + 1, 1, 1), end: iso(year + 1, 4, 30), startTs: D(year + 1, 1, 10, 2), direct: 6, playin: [[7, 10], [8, 9]],
+        ko: [koStage(7, 'Clausura - Play-in', year + 1, 4, 30, 5), koStage(8, 'Clausura - Quarterfinals', year + 1, 5, 5, 6), koStage(9, 'Clausura - Semifinals', year + 1, 5, 15, 6), koStage(10, 'Clausura - Final', year + 1, 5, 25, 7)] },
+    ],
+  }),
+  'col.1': (year) => ({
+    season: { startDate: `${year}-01-01T05:00Z`, endDate: `${year}-12-31T05:00Z`, displayName: `${year} Colombian Primera A` },
+    tournaments: [
+      { id: 1, name: 'Apertura', start: iso(year, 1, 1), end: iso(year, 6, 5), startTs: D(year, 1, 24, 23),
+        ko: [koStage(2, 'Apertura - Quarterfinals', year, 6, 8, 8), koStage(3, 'Apertura - Semifinals', year, 6, 17, 8), koStage(4, 'Apertura - Final', year, 6, 27, 8)] },
+      { id: 5, name: 'Finalización', start: iso(year, 7, 1), end: iso(year, 11, 30), startTs: D(year, 7, 25, 23),
+        ko: [koStage(6, 'Finalización - Quarterfinals', year, 12, 1, 8), koStage(7, 'Finalización - Semifinals', year, 12, 10, 8), koStage(8, 'Finalización - Final', year, 12, 20, 8)] },
+    ],
+  }),
+};
+
 const currentRounds = Number(roundsArg) || 13;
 const LEAGUES = [
   { slug: 'eng.1', name: 'Premier League', fullName: 'English Premier League', clubs: realClubs, seasons: [
@@ -355,6 +515,9 @@ const LEAGUES = [
   { slug: 'fra.1', name: 'Ligue 1', fullName: 'French Ligue 1', clubs: 18, seasons: [{ year: 2026, rounds: 10, upcoming: true, coverage: 'full' }, { year: 2025, rounds: 14, coverage: 'full' }] },
   { slug: 'arg.1', name: 'Liga Profesional', fullName: 'Argentine Liga Profesional de Fútbol', clubs: 30, format: 'tournaments', seasons: [
     { year: 2026, tournaments: 2, zones: true }, { year: 2025, tournaments: 2, zones: true }, { year: 2024, tournaments: 1, zones: false, clubs: 16 }] },
+  { slug: 'usa.1', name: 'MLS', fullName: 'Major League Soccer', clubs: 30, format: 'planned', years: [2026, 2025], plan: PLANS['usa.1'] },
+  { slug: 'mex.1', name: 'Liga MX', fullName: 'Mexican Liga MX', clubs: 18, format: 'planned', years: [2026, 2025], plan: PLANS['mex.1'] },
+  { slug: 'col.1', name: 'Primera A', fullName: 'Colombian Primera A', clubs: 20, format: 'planned', years: [2026, 2025], plan: PLANS['col.1'] },
 ];
 
 console.log(`→ ${outDir}`);
@@ -363,6 +526,7 @@ LEAGUES.forEach((lg, li) => {
   const leagueDir = join(outDir, lg.slug);
   mkdirSync(leagueDir, { recursive: true });
   if (lg.format === 'tournaments') { buildTournamentLeague(leagueDir, lg, li); return; }
+  if (lg.format === 'planned') { buildPlannedLeague(leagueDir, lg, li); return; }
   for (const spec of lg.seasons) buildSeason(leagueDir, lg, spec, li);
   writeFileSync(join(leagueDir, 'seasons.json'), JSON.stringify(lg.seasons.map((x) => x.year)));
 });

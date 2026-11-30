@@ -83,7 +83,7 @@ if (boot !== 'app') {
   }
 
   // boot === 'landing': no route at all
-  check('shows the landing page with all six leagues', await until(() => onLanding() && $('#view').querySelectorAll('a.league-card').length === 6, 4000, 'landing'));
+  check('shows the landing page with all nine leagues', await until(() => onLanding() && $('#view').querySelectorAll('a.league-card').length === 9, 4000, 'landing'));
   await new Promise((r) => setTimeout(r, 300)); // give a stray load the chance to start
   check('nothing was requested: no league is loaded until one is chosen', fetched.length === 0 && S.full.matches.length === 0, `${fetched.length} requests, first: ${fetched[0]}`);
   check('the brand line is the tagline', $('#brand-season').textContent === 'Football dashboard', $('#brand-season').textContent);
@@ -129,8 +129,8 @@ check('pins are seeded for this league (top clubs of the Bundesliga)', JSON.stri
 
 console.log('\n▸ the landing page (home button)');
 location.hash = '#/home';
-check('the home route shows six leagues', await until(onLanding, 3000, 'landing'), view().slice(0, 80));
-check('the loaded league is marked current, the others are not', cardOf('ger.1').getAttribute('aria-current') === 'true' && ['eng.1', 'esp.1', 'ita.1', 'fra.1', 'arg.1'].every((l) => cardOf(l).getAttribute('aria-current') !== 'true'));
+check('the home route shows nine leagues', await until(onLanding, 3000, 'landing'), view().slice(0, 80));
+check('the loaded league is marked current, the others are not', cardOf('ger.1').getAttribute('aria-current') === 'true' && ['eng.1', 'esp.1', 'ita.1', 'fra.1', 'arg.1', 'usa.1', 'mex.1', 'col.1'].every((l) => cardOf(l).getAttribute('aria-current') !== 'true'));
 check('the brand line is the tagline there, not a season', $('#brand-season').textContent === 'Football dashboard', $('#brand-season').textContent);
 { const n = fetched.length; cardOf('ger.1').click(); await until(() => location.hash === '#/overview', 3000, 'overview'); await new Promise((r) => setTimeout(r, 100));
   check('choosing the league that is already loaded just opens its overview (no reload)', location.hash === '#/overview' && fetched.length === n && !body.getAttribute('data-page') && /Bundesliga/.test($('#brand-season').textContent), `fetches +${fetched.length - n}, ${location.hash}`); }
@@ -175,7 +175,7 @@ check('still on the previous league', S.league.slug === before, S.league.slug);
 check('the old page is still there', /La Liga/.test($('#brand-season').textContent) && !!$('#view').querySelector('.page') && !onLanding());
 await pickFromHome('ita.1');
 check('from the landing page the failure keeps you on the landing page', await until(() => /Couldn.t load/.test($('#banner-root').textContent) && !cardOf('ita.1')?.classList.contains('loading') && location.hash === '#/home', 6000, 'failure on the landing page'), `${location.hash} ${$('#banner-root').textContent}`);
-check('…with the league unchanged and all six cards usable again', S.league.slug === before && onLanding() && !$('#view').querySelector('.busy'), S.league.slug);
+check('…with the league unchanged and all nine cards usable again', S.league.slug === before && onLanding() && !$('#view').querySelector('.busy'), S.league.slug);
 failing.delete('/ita.1/');
 cardOf('ita.1').click();
 check('and it works once the network is back', await until(() => landed('ita.1') && !/Couldn.t load/.test($('#banner-root').textContent), 6000, 'retry'), `${S.league.slug} ${location.hash}`);
@@ -206,6 +206,43 @@ console.log('\n▸ Argentina: tournaments, zones and playoffs');
 
   { const s2 = $('#season-select'); s2.value = '2025'; s2.dispatch('change'); }
   check('back to a two-tournament season: the picker returns', await until(() => S.season?.year === 2025 && S.tournaments.length === 2 && settled(), 8000, '2025'));
+}
+
+console.log('\n▸ MLS, Liga MX and Colombia');
+{
+  const zone = (z) => S.table.filter((r) => r.zone === z).length;
+  const picker = () => $('#tournament-select');
+  const choose = async (id) => { // pick a tournament and wait until the page for it is on screen (its name is in the page's heading)
+    const t = picker(); t.value = id; t.dispatch('change');
+    const name = S.tournaments.find((x) => x.id === id)?.name ?? id;
+    return until(() => S.tournament === id && view().includes(name) && settled(), 3000, `tournament ${id}`);
+  };
+
+  await pickFromHome('usa.1');
+  check('MLS loads, with calendar-year seasons', await until(() => landed('usa.1') && S.seasons.length === 2, 8000, 'usa') && S.seasons.map((x) => x.label).join() === '2026,2025', `${S.league.slug} ${S.seasons.map((x) => x.label).join()}`);
+  check('MLS: two conference tables of 15 under a "Conference tables" heading', S.groups.length === 2 && S.groups.every((g) => g.teamIds.length === 15) && $('#view').querySelectorAll('.tbl-group').length === 2 && /Eastern Conference/.test(view()) && /Western Conference/.test(view()) && /Conference tables/.test(view()), S.groups.map((g) => `${g.name} ${g.teamIds.length}`).join(' / '));
+  check('MLS: the nine best of each conference are in the playoff band', zone('top') === 18, String(zone('top')));
+  check('MLS: one tournament, so no tournament picker', S.tournaments.length === 1 && !picker());
+  check('MLS: the playoffs are kept out of the table and listed apart', S.playoffs.length > 0 && S.matches.every((m) => !m.knockout) && /Playoffs/.test(view()) && /Conference Semifinals/.test(view()), `${S.playoffs.length} playoff matches`);
+
+  await pickFromHome('mex.1');
+  check('Liga MX loads on its current season ("2026-27")', await until(() => landed('mex.1') && S.season?.label === '2026-27', 8000, 'mex'), `${S.league.slug} ${S.season?.label}`);
+  check('Liga MX: Apertura and Clausura in the tournament picker', picker()?.querySelectorAll('option').map((o) => o.textContent).join() === 'Apertura,Clausura', picker()?.querySelectorAll('option').map((o) => o.textContent).join());
+  await choose('1');
+  check('Liga MX Apertura: one table of 18 (no zones) with a Liguilla band (top 6) and a Play-in band (7th–10th)', S.groups.length === 0 && S.table.length === 18 && zone('top') === 6 && zone('europe') === 4 && /Liguilla/.test(view()) && /Play-in/.test(view()), `top ${zone('top')} europe ${zone('europe')}`);
+  check('Liga MX Apertura: liguilla matches are listed apart from the table', S.playoffs.length > 0 && /Playoffs/.test(view()) && S.matches.length === 17 * 9, `${S.playoffs.length} playoff matches, ${S.matches.length} league matches`);
+  await choose('6');
+  check('a tournament that has not started says so (and offers no useless "show the whole season" button)', await until(() => /No matches yet/.test(view()), 3000, 'not started') && !$('#view').querySelectorAll('button').some((b) => /whole season/i.test(b.textContent)), view().slice(0, 120));
+  await choose('1');
+
+  await pickFromHome('col.1');
+  check('Primera A loads on its current tournament (Finalización) of a calendar-year season', await until(() => landed('col.1') && S.seasons.length === 2, 8000, 'col') && S.seasons.map((x) => x.label).join() === '2026,2025' && S.tournament === '5', `${S.seasons.map((x) => x.label).join()} tournament ${S.tournament}`);
+  check('Primera A: Apertura and Finalización in the picker', picker()?.querySelectorAll('option').map((o) => o.textContent).join() === 'Apertura,Finalización', picker()?.querySelectorAll('option').map((o) => o.textContent).join());
+  check('Primera A: one table of 20 with the top eight marked as playoff places', S.groups.length === 0 && S.table.length === 20 && zone('top') === 8 && /Playoff places/.test(view()), `top ${zone('top')}`);
+  check('Primera A Finalización: no knockouts yet', S.playoffs.length === 0 && !/Playoffs/.test(view()));
+  await choose('1');
+  check('Primera A Apertura: finished, with its quarter-finals, semi-finals and final', S.playoffs.length > 0 && /Quarterfinals/.test(view()) && /Final/.test(view()), `${S.playoffs.length} playoff matches`);
+  check('…and the season title names the tournament', /Primera A 2026 · Apertura/.test(view()), view().slice(0, 80));
 }
 
 console.log('\n▸ language toggle (English ⇄ Spanish)');

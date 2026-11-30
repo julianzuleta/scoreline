@@ -1,6 +1,6 @@
 # Scoreline — football league dashboard
 
-A single-page dashboard of every match and team in the **Premier League, La Liga, Bundesliga, Serie A, Ligue 1 and Argentina's Liga Profesional**, season by season: standings, points race, position history, attack-vs-defence, scoreline heatmap, per-team deep dives, a match explorer with a detail drawer, player leaderboards, a results grid, head-to-head comparison, and season records.
+A single-page dashboard of every match and team in the **Premier League, La Liga, Bundesliga, Serie A, Ligue 1, Argentina's Liga Profesional, MLS, Liga MX and Colombia's Primera A**, season by season: standings, points race, position history, attack-vs-defence, scoreline heatmap, per-team deep dives, a match explorer with a detail drawer, player leaderboards, a results grid, head-to-head comparison, and season records.
 
 Nothing is hosted in this repo except code. Match data and team crests load **at runtime** from remote sources:
 
@@ -53,15 +53,15 @@ Press `⌘K` / `Ctrl K` (or `/`) to search teams and matches. Every chart has a 
 
 The **Scoreline** logo (top left) is the home button: it opens `#/home`, a page with one big logo card per league. Pick one to load it and open its overview. Opening the app with no route at all (`http://localhost:8080`) lands here and **loads nothing** until a league is chosen; `?league=ger.1` with no route is a deep link straight into that league's overview. While you're on the landing page, the section menu, scope bar and Refresh button are hidden, since they belong to one league. The league you were viewing is marked *Current*.
 
-The logos are ESPN's own league images (`a.espncdn.com/i/leaguelogos/soccer/500/<id>.png`), loaded at runtime like the club crests, with a monogram if one doesn't load. The ids are in `js/leagues.js` (`logoId`): 23 (Premier League) and 1 (Liga Profesional) were read from saved ESPN payloads; the other four are from memory.
+The logos are ESPN's own league images (`a.espncdn.com/i/leaguelogos/soccer/500/<id>.png`), loaded at runtime like the club crests, with a monogram if one doesn't load. The ids are in `js/leagues.js` (`logoId`): 23 (Premier League) and 1 (Liga Profesional) were read from saved ESPN payloads; 15, 10, 12, 9 (the other European leagues), 19 (MLS) and 22 (Liga MX) are from memory; Colombia's Primera A has no ESPN id, so it uses an explicit `logoUrl` (Wikimedia's BetPlay-Dimayor SVG). A wrong id shows the wrong logo, so check the landing page and fix `logoId` / `logoUrl` in `js/leagues.js`; a league with neither shows a text monogram.
 
 ## Leagues, seasons and date ranges
 
 A scope bar under the header applies to every page:
 
-- **League**: Premier League, La Liga, Bundesliga, Serie A, Ligue 1 or Liga Profesional, chosen on the **landing page** (see below; also reachable from the `⌘K` palette). There is no league dropdown or league control in the scope bar: the Scoreline logo (top left) takes you back to the landing page, and the current league is named under it (just the league: the season and tournament are in the scope bar and at the top of each page). Each league has its own seasons, pinned clubs and cache. League slugs (`eng.1`, `esp.1`, `ger.1`, `ita.1`, `fra.1`, `arg.1`) are ESPN's; if one returns nothing the app says so in a banner. The table is banded per league (Champions League / Europe, relegation play-off where the league has one, relegation); the bands are *indicative* typical allocations, not official ones for the season.
+- **League**: Premier League, La Liga, Bundesliga, Serie A, Ligue 1, Liga Profesional, MLS, Liga MX or Primera A (Colombia), chosen on the **landing page** (see below; also reachable from the `⌘K` palette). There is no league dropdown or league control in the scope bar: the Scoreline logo (top left) takes you back to the landing page, and the current league is named under it (just the league: the season and tournament are in the scope bar and at the top of each page). Each league has its own seasons, pinned clubs and cache. League slugs (`eng.1`, `esp.1`, `ger.1`, `ita.1`, `fra.1`, `arg.1`, `usa.1`, `mex.1`, `col.1`) are ESPN's; if one returns nothing the app says so in a banner. The table is banded per league (Champions League / Europe, relegation play-off where the league has one, relegation); the bands are *indicative* typical allocations, not official ones for the season.
 - **Season**: the current season loads first. In the background the app probes ESPN backwards (one request per season, using Boxing Day as the sample matchday) and adds every earlier season it finds to the menu, stopping once ESPN has nothing. Finished seasons never change, so they are cached permanently after the first load. Seasons where ESPN holds less than the full detail (scores, team stats, goal/card events) are flagged in the menu itself, e.g. *2024-25 · partial stats* or *· scores only*. Pages degrade gracefully: charts that need missing data show an empty state rather than guessing.
-- **Tournament** (Argentina): the Liga Profesional is a calendar-year season of two tournaments, Apertura (January–May) and Clausura (July–November), each a league phase in two zones followed by knockouts. When a season has several, a Tournament picker appears and the page opens on the latest one that has started. See below.
+- **Tournament** (Argentina, Mexico, Colombia): these leagues play two tournaments a season (Argentina: Apertura and Clausura in two zones; Liga MX: Apertura and Clausura, one table, a play-in and the liguilla; Colombia: Apertura and Finalización, one table, then quarter-finals to the final). When a season has several, a Tournament picker appears and the page opens on the latest one that has started; a tournament that hasn't started says so. MLS is a single tournament (the regular season) followed by the MLS Cup Playoffs. See below.
 - **Dates**: *Whole season*, *Last 7 / 30 / 60 / 90 days* (anchored on the latest finished match, so they also work for past seasons), a month picker, or a custom from/to. The standings, charts, players and records are recomputed for just those matches, so a range is a "mini-table" of that window. In a range, "game n" counts from the start of the range, while matchweek labels stay true to the season.
 
 All three live in the address bar (`?league=esp.1&season=2024&range=m:2024-10`), so a view can be shared or bookmarked. Switching league resets the season and range.
@@ -76,6 +76,24 @@ ESPN's data for `arg.1` was checked against real payloads (saved in `.fixtures/`
 - **Playoffs** (Round of 16 → Final) are kept out of the tables but shown in a Playoffs section on the Overview and in the Matches list (filter: *Stage*).
 - Not shown: relegation (decided on a multi-year average), and the official tie-break rules and points deductions (ESPN lists deductions; the table here is derived from results).
 
+## MLS, Liga MX and Colombia
+
+These three reuse the Argentina machinery (below): ESPN's standings payload lists each season's stages, a stage with a table is a tournament, and the knockout stages after it are its playoffs. **Unlike Argentina, none of this has been checked against real ESPN payloads** (no network in the dev sandbox), so the assumptions are listed here and the app degrades gracefully (if ESPN's stage list or zones aren't as expected, you get one combined table and the playoffs are counted in it).
+
+| League | Slug | Model | Table bands (indicative) |
+| --- | --- | --- | --- |
+| MLS | `usa.1` | calendar-year seasons; one "Regular Season" stage in **two conferences of 15**, each ranked on its own; Wild Card → Round One → Conference Semifinals → Conference Finals → MLS Cup are the playoffs | top 9 of each conference (seeds 8–9 play a Wild Card game) |
+| Liga MX | `mex.1` | seasons named "2026-27" (assumed: ESPN keeps Apertura and Clausura in one season); **one table of 18**; Play-in and liguilla after each | top 6 straight to the liguilla, 7th–10th play in; no relegation band (suspended) |
+| Primera A | `col.1` | calendar-year seasons; two tournaments (Apertura, Finalización), **one table of 20**, then quarter-finals → final | top 8 reach the playoffs; no relegation band (three-year average) |
+
+To check them against the real feed, run (from your own terminal) and compare with what the app shows:
+
+```sh
+for L in usa.1 mex.1 col.1; do curl -s "https://site.api.espn.com/apis/v2/sports/soccer/$L/standings" | python3 -c "import sys,json; d=json.load(sys.stdin); print('$L', [(s['year'], s.get('displayName'), [(t['name'], t.get('hasStandings')) for t in s.get('types', [])]) for s in d.get('seasons', [])[:2]], [c['name'] for c in d.get('children', [])])"; done
+```
+
+Things most likely to need adjusting in `js/leagues.js`: Liga MX's `yearModel` (add `yearModel: 'calendar'` if ESPN names each tournament's year separately), the season's stage names (the app only relies on the table/no-table flag and on each match naming its stage), the MLS tie-break (the table breaks ties on goal difference then goals scored; MLS counts wins first), and the logo ids. `tools/make-demo-season.mjs` builds synthetic versions of all three (`PLANS` in that file) for the smoke tests.
+
 ## What the data does and doesn't contain
 
 The table is **derived from results**, not read from an official table: ties are broken by goal difference then goals scored (La Liga and Serie A use head-to-head first), and points deductions or awarded results are not applied. Competitions that share a league's feed (e.g. a relegation play-off) would count as ordinary matches if ESPN includes them there.
@@ -88,7 +106,7 @@ The scoreboard gives, per team per match: possession, shots, shots on target, co
 
 ```sh
 npm test                                   # unit tests (model + stats, incl. real-payload checks)
-node tools/make-demo-season.mjs .fixtures/scoreboard.json .fixtures/demo   # synthetic seasons for all six leagues (mixed coverage; Argentina with zones, tournaments and playoffs)
+node tools/make-demo-season.mjs .fixtures/scoreboard.json .fixtures/demo   # synthetic seasons for all nine leagues (mixed coverage; Argentina, MLS, Liga MX and Colombia with tournaments, zones/conferences and playoffs)
 npm run smoke                              # render every view in Node (fake DOM + chart stub)
 npm run smoke:charts                       # same, but through the real ECharts (SSR) — needs .fixtures/echarts.min.js
 npm run smoke:matrix                       # every demo league × season × several date ranges (add --real-charts for real ECharts)

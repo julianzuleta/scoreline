@@ -13,8 +13,8 @@ export default {
   'Data: ESPN public scoreboard API (unofficial) · Charts: Apache ECharts · Team crests © their clubs, loaded from ESPN\'s CDN.':
     'Datos: API pública de marcadores de ESPN (no oficial) · Gráficos: Apache ECharts · Escudos © de sus clubes, cargados desde el CDN de ESPN.',
   'Not affiliated with any league, club or ESPN.': 'Sin afiliación con ninguna liga, club ni con ESPN.',
-  'Every match and team stat from the Premier League, La Liga, Bundesliga, Serie A, Ligue 1 and the Argentine Liga Profesional, season by season: interactive tables, charts and match breakdowns.':
-    'Todos los partidos y estadísticas de equipo de la Premier League, LaLiga, la Bundesliga, la Serie A, la Ligue 1 y la Liga Profesional argentina, temporada por temporada: tablas y gráficos interactivos y el detalle de cada partido.',
+  'Every match and team stat from the Premier League, La Liga, Bundesliga, Serie A, Ligue 1, the Argentine Liga Profesional, MLS, Liga MX and the Colombian Primera A, season by season: interactive tables, charts and match breakdowns.':
+    'Todos los partidos y estadísticas de equipo de la Premier League, LaLiga, la Bundesliga, la Serie A, la Ligue 1, la Liga Profesional argentina, la MLS, la Liga MX y la Primera A colombiana, temporada por temporada: tablas y gráficos interactivos y el detalle de cada partido.',
 
   // navigation (ROUTES labels in main.js)
   'Overview': 'Resumen', 'Teams': 'Equipos', 'Team': 'Equipo', 'Matches': 'Partidos', 'Compare': 'Comparar',
@@ -25,6 +25,7 @@ export default {
   'Every match and team stat, season by season. Pick a competition to dive in.': 'Todos los partidos y estadísticas de equipo, temporada por temporada. Elige una competición para empezar.',
   '{n} club': '{n} equipo', '{label} season': 'temporada {label}', // ('{n} clubs' is in overview.js)
   'England': 'Inglaterra', 'Spain': 'España', 'Germany': 'Alemania', 'Italy': 'Italia', 'France': 'Francia', 'Argentina': 'Argentina',
+  'United States': 'Estados Unidos', 'Mexico': 'México', 'Colombia': 'Colombia',
 
   // banners and empty/error pages
   'ESPN returned no matches for {league} {season} yet.': 'ESPN aún no devolvió partidos para {league} {season}.',
@@ -42,6 +43,9 @@ export default {
   '{range} doesn’t contain any matches in {season}. Pick another range, or show the whole season.':
     '{range}: no hay partidos en {season}. Elige otro rango o muestra toda la temporada.',
   'Show the whole season': 'Mostrar toda la temporada',
+  'No matches yet': 'Todavía no hay partidos',
+  'The {name} hasn’t started, so there is nothing to show yet. Pick another tournament.': '{name} todavía no comenzó, así que aún no hay nada que mostrar. Elige otro torneo.',
+  'There are no matches in {season} yet.': 'Todavía no hay partidos en {season}.',
   'Something went wrong rendering this page': 'Algo salió mal al mostrar esta página',
   'Back to overview': 'Volver al resumen',
   'Charts couldn’t load': 'No se pudieron cargar los gráficos',

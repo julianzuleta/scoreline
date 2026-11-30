@@ -14,8 +14,11 @@ function leagueHref(slug) {
 }
 
 function logo(l) {
-  const img = h('img', { class: 'league-img', src: leagueLogo(l), alt: '', width: 84, height: 84, loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' });
-  img.addEventListener('error', () => img.replaceWith(h('span', { class: 'league-mono', 'aria-hidden': 'true' }, l.short)), { once: true });
+  const mono = () => h('span', { class: 'league-mono', 'aria-hidden': 'true' }, l.short);
+  const src = leagueLogo(l);
+  if (!src) return h('span', { class: 'league-logo' }, mono()); // no ESPN logo id known for this league
+  const img = h('img', { class: 'league-img', src, alt: '', width: 84, height: 84, loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' });
+  img.addEventListener('error', () => img.replaceWith(mono()), { once: true });
   return h('span', { class: 'league-logo' }, img);
 }
 

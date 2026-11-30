@@ -11,6 +11,8 @@ export default {
   // names from ESPN that follow a pattern (see stageLabel / groupLabel in i18n.js)
   'Round of 16': 'Octavos de final', 'Quarterfinals': 'Cuartos de final', 'Semifinals': 'Semifinales',
   'Playoffs': 'Fase final', 'Group Stage': 'Fase de grupos', 'Zone': 'Zona', 'Group': 'Grupo',
+  'Eastern Conference': 'Conferencia Este', 'Western Conference': 'Conferencia Oeste', 'Conference Semifinals': 'Semifinales de conferencia', 'Conference Finals': 'Finales de conferencia',
+  'MLS Cup': 'Copa MLS', 'Wild Card': 'Comodín', 'Round One': 'Primera ronda', 'Regular Season': 'Temporada regular', 'Play-in': 'Repechaje',
 
   // tables
   'No matching rows.': 'No hay filas que coincidan.', 'Search…': 'Buscar…', 'Search table': 'Buscar en la tabla',
@@ -39,7 +41,7 @@ export default {
 
   // table bands (leagues.js)
   'Top {n}': 'Primeros {n}', 'Top {n} · {label}': 'Primeros {n} · {label}', 'Bottom {n}': 'Últimos {n}',
-  '{place} (play-off)': '{place} (promoción)', 'Knockout places': 'Clasifican a la fase final',
+  '{place} (play-off)': '{place} (promoción)', 'Knockout places': 'Clasifican a la fase final', 'Playoff places': 'Clasifican a los playoffs', 'Liguilla': 'Liguilla',
 
   // team profile metrics and streaks (stats.js) — shown through t(label)
   'Goals scored': 'Goles a favor', 'Goals conceded': 'Goles en contra', 'Shots': 'Tiros', 'Shots on target': 'Tiros al arco', 'Possession': 'Posesión',
@@ -48,5 +50,5 @@ export default {
   'Clean sheets': 'Vallas invictas', 'Games scoring': 'Partidos marcando',
 
   // "the period being shown" (state.js period())
-  'this season': 'esta temporada', 'the {label} season': 'la temporada {label}', 'the {name}': 'el {name}', 'this date range': 'este rango de fechas',
+  'this season': 'esta temporada', 'the {label} season': 'la temporada {label}', 'the {name}': 'el torneo {name}', 'this date range': 'este rango de fechas',
 };

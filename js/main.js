@@ -275,6 +275,14 @@ async function renderRoute({ force = false } = {}) {
   if (!S.matches.length) {
     disposeCharts();
     lastViewKey = null;
+    // with the whole season selected there is no date range to blame: the tournament (or season) simply hasn't started
+    if (!S.bounds.active) {
+      view.replaceChildren(h('div', { class: 'page' }, pageHead({ eyebrow: seasonTitle(), title: t('No matches yet'), sub: S.tournaments.length > 1
+        ? t('The {name} hasn’t started, so there is nothing to show yet. Pick another tournament.', { name: tournamentName() })
+        : t('There are no matches in {season} yet.', { season: S.season.label }) })));
+      syncDrawer(matchId ?? null, { force: true });
+      return;
+    }
     view.replaceChildren(h('div', { class: 'page' },
       pageHead({ eyebrow: seasonTitle(), title: t('No matches in this date range'), sub: S.tournaments.length > 1
         ? t('{range} doesn’t contain any league-phase matches in the {name}. Pick another range or tournament, or show the whole tournament.', { range: S.bounds.label, name: tournamentName() })

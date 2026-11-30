@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LEAGUES, leagueList, DEFAULT_LEAGUE, isLeague, getLeague, zoneFor, zoneBands, leagueLogo } from '../js/leagues.js';
+import { LEAGUES, leagueList, DEFAULT_LEAGUE, isLeague, getLeague, zoneFor, zoneBands, leagueLogo, seasonLabelFor, currentSeasonFor, isTournamentLeague } from '../js/leagues.js';
 import { standings } from '../js/stats.js';
 import { readScope, writeScope } from '../js/scope.js';
 
 /* ── registry ── */
-test('six leagues, England is the default, slugs are ESPN-style', () => {
-  assert.deepEqual(Object.keys(LEAGUES), ['eng.1', 'esp.1', 'ger.1', 'ita.1', 'fra.1', 'arg.1']);
+test('nine leagues, England is the default, slugs are ESPN-style', () => {
+  assert.deepEqual(Object.keys(LEAGUES), ['eng.1', 'esp.1', 'ger.1', 'ita.1', 'fra.1', 'arg.1', 'usa.1', 'mex.1', 'col.1']);
   assert.equal(DEFAULT_LEAGUE, 'eng.1');
   for (const l of leagueList) assert.match(l.slug, /^[a-z]{3}\.1$/);
   assert.equal(getLeague('nope').slug, 'eng.1');
@@ -122,15 +122,54 @@ test('a new league with no pins gets the top clubs seeded once, and a season wit
 });
 
 /* ── landing page ── */
-test('every league has a remote ESPN logo (unique id) and a short monogram for when it does not load', () => {
-  const ids = leagueList.map((l) => l.logoId);
-  assert.ok(ids.every((id) => Number.isInteger(id) && id > 0), 'every league needs an ESPN league id');
+test('every league has a remote logo (ESPN by id, or an explicit URL) and a short monogram for when it does not load', () => {
+  const ids = leagueList.map((l) => l.logoId).filter((id) => id !== null);
+  assert.ok(ids.every((id) => Number.isInteger(id) && id > 0), 'a logo id is an ESPN league id (or null when it is not known)');
   assert.equal(new Set(ids).size, ids.length, 'two leagues share a logo');
+  assert.equal(leagueList.filter((l) => l.logoId === null).map((l) => l.slug).join(), 'col.1', 'only Colombia has no known ESPN logo id');
+  assert.equal(leagueLogo(LEAGUES['col.1']), 'https://upload.wikimedia.org/wikipedia/commons/e/e0/BetPlay-Dimayor_logo.svg', 'Colombia uses the Wikimedia BetPlay-Dimayor logo');
+  assert.equal(leagueLogo({ logoId: null }), null, 'a league with neither an id nor a URL has no logo (the monogram is shown)');
+  assert.equal(leagueLogo({ logoId: 7, logoUrl: 'https://example.org/x.svg' }), 'https://example.org/x.svg', 'an explicit URL wins over an id');
+  assert.ok(leagueList.every((l) => leagueLogo(l)), 'every league has a logo to show');
   assert.equal(LEAGUES['eng.1'].logoId, 23, 'confirmed from a saved ESPN payload');
   assert.equal(LEAGUES['arg.1'].logoId, 1, 'confirmed from a saved ESPN payload');
   for (const l of leagueList) {
-    assert.match(leagueLogo(l), /^https:\/\/a\.espncdn\.com\/i\/leaguelogos\/soccer\/500\/\d+\.png$/, `${l.slug}: logos are loaded from ESPN's CDN, never hosted here`);
+    assert.match(leagueLogo(l), l.logoUrl ? /^https:\/\/upload\.wikimedia\.org\/.+\.(svg|png)$/ : /^https:\/\/a\.espncdn\.com\/i\/leaguelogos\/soccer\/500\/\d+\.png$/, `${l.slug}: logos are loaded from a remote CDN, never hosted here`);
     assert.match(l.short, /^[A-Z0-9]{2,3}$/, `${l.slug}: monogram`);
   }
   assert.equal(new Set(leagueList.map((l) => l.short)).size, leagueList.length, 'monograms must be distinct');
+});
+
+/* ── MLS, Liga MX, Colombia ── */
+test('MLS: calendar-year seasons, two conferences of 15, the nine best of each reach the playoffs', () => {
+  const l = LEAGUES['usa.1'];
+  assert.equal(l.yearModel, 'calendar'); assert.equal(l.format, 'tournaments'); assert.equal(l.groups, 2); assert.equal(l.groupNoun, 'conference');
+  assert.equal(l.clubs / l.groups, 15);
+  const z = Array.from({ length: 15 }, (_, i) => zoneFor(i + 1, 15, l.zones));
+  assert.deepEqual([count(z, 'top'), count(z, null)], [9, 6]);
+  assert.equal(seasonLabelFor(l, 2026), '2026');
+  assert.equal(currentSeasonFor(l, new Date(Date.UTC(2026, 11, 20))), 2026, 'the MLS Cup is played in December: still the same season');
+  assert.equal(currentSeasonFor(l, new Date(Date.UTC(2027, 0, 5))), 2027);
+});
+
+test('Liga MX: one table of 18; the top six go straight to the liguilla, 7th–10th play in, no relegation band', () => {
+  const l = LEAGUES['mex.1'];
+  const z = zonesOf('mex.1');
+  assert.deepEqual([count(z, 'top'), count(z, 'europe'), count(z, 'playoff'), count(z, 'rel')], [6, 4, 0, 0]);
+  assert.equal(z[5], 'top'); assert.equal(z[6], 'europe'); assert.equal(z[9], 'europe'); assert.equal(z[10], null);
+  assert.equal(l.groups, undefined, 'one combined table');
+  assert.equal(seasonLabelFor(l, 2026), '2026-27');
+  assert.deepEqual(zoneBands(l.zones, 18, l.zoneLabels).map((b) => b.label), ['Top 6 · Liguilla', '7th–10th · Play-in']);
+});
+
+test('Colombia: calendar-year seasons, one table of 20, the top eight reach the playoffs, no relegation band', () => {
+  const l = LEAGUES['col.1'];
+  const z = zonesOf('col.1');
+  assert.deepEqual([count(z, 'top'), count(z, 'europe'), count(z, 'playoff'), count(z, 'rel')], [8, 0, 0, 0]);
+  assert.equal(l.yearModel, 'calendar'); assert.equal(seasonLabelFor(l, 2026), '2026');
+  assert.deepEqual(zoneBands(l.zones, 20, l.zoneLabels).map((b) => b.label), ['Top 8 · Playoff places']);
+});
+
+test('the new leagues are tournament leagues, so their season list comes from the standings and knockouts stay out of the tables', () => {
+  for (const slug of ['usa.1', 'mex.1', 'col.1']) assert.equal(isTournamentLeague(LEAGUES[slug]), true, slug);
 });
